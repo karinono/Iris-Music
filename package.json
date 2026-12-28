@@ -1,0 +1,55 @@
+{
+  "name": "olbyine-desktop",
+  "version": "1.0.0",
+  "author": "Karin Ono",
+  "license": "MIT",
+  "description": "Iris Music - Pure, luminous Windows desktop music player",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis"
+  },
+  "dependencies": {
+    "music-metadata": "^10.6.0"
+  },
+  "devDependencies": {
+    "electron": "^38.8.6",
+    "electron-builder": "^25.1.8",
+    "rcedit": "^5.0.1"
+  },
+  "build": {
+    "appId": "com.iris.music",
+    "productName": "Iris Music",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "icon": "src/assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Iris Music",
+      "installerIcon": "src/assets/icon.ico",
+      "uninstallerIcon": "src/assets/icon.ico",
+      "artifactName": "Iris-Music-Setup-${version}.exe"
+    }
+  }
+}

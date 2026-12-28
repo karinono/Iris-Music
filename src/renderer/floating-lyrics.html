@@ -1,0 +1,2108 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-lyric-theme="terminal">
+<head>
+  <meta charset="UTF-8" />
+  <title></title>
+  <style>
+    :root {
+      --term-bg-alpha: 0.92;
+      --term-lyric-size: 22px;
+      --term-lyric-pad-x: 24px;
+      --term-lyric-align: left;
+      --term-lyric-origin: left center;
+      --term-r: 76;
+      --term-g: 255;
+      --term-b: 136;
+      --term-main: rgb(var(--term-r), var(--term-g), var(--term-b));
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: "Cascadia Code", "JetBrains Mono", "Consolas", "Microsoft YaHei UI", monospace;
+    }
+    body { padding: 0; -webkit-app-region: no-drag; }
+
+    /* 8-direction custom resize handles */
+    .rz { position: fixed; z-index: 25; -webkit-app-region: no-drag; }
+    .rz-n  { top: 0; left: 16px; right: 16px; height: 10px; cursor: ns-resize; }
+    .rz-s  { bottom: 0; left: 16px; right: 16px; height: 10px; cursor: ns-resize; }
+    .rz-w  { left: 0; top: 16px; bottom: 16px; width: 10px; cursor: ew-resize; }
+    .rz-e  { right: 0; top: 16px; bottom: 16px; width: 10px; cursor: ew-resize; }
+    .rz-nw { top: 0; left: 0; width: 18px; height: 18px; cursor: nwse-resize; }
+    .rz-ne { top: 0; right: 0; width: 18px; height: 18px; cursor: nesw-resize; }
+    .rz-sw { bottom: 0; left: 0; width: 18px; height: 18px; cursor: nesw-resize; }
+    .rz-se { bottom: 0; right: 0; width: 22px; height: 22px; cursor: nwse-resize; }
+    .rz-se::after {
+      content: "";
+      position: absolute;
+      right: 5px;
+      bottom: 5px;
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid rgba(var(--term-r), var(--term-g), var(--term-b), 0.55);
+      border-bottom: 2px solid rgba(var(--term-r), var(--term-g), var(--term-b), 0.55);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    body:hover .rz-se::after { opacity: 1; }
+
+    /* Base Card Container */
+    .terminal-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 20px;
+      background: rgba(0, 0, 0, var(--term-bg-alpha));
+      border: 1px solid rgba(var(--term-r), var(--term-g), var(--term-b), calc(var(--term-bg-alpha) * 0.24));
+      padding: 18px 22px 16px;
+      display: flex;
+      flex-direction: column;
+      color: var(--term-main);
+      -webkit-app-region: drag;
+      overflow: hidden;
+      transition: background 0.35s ease, border-color 0.3s ease, color 0.3s ease;
+    }
+    .terminal-card:hover {
+      border-color: rgba(var(--term-r), var(--term-g), var(--term-b), 0.36);
+    }
+
+    /* Theme-specific backdrop canvas (used by Rain & Aurora) */
+    .theme-bg-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      display: none;
+    }
+
+    /* CRT scanlines (Terminal theme only) */
+    html[data-lyric-theme="terminal"] .terminal-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: var(--term-bg-alpha);
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(var(--term-r), var(--term-g), var(--term-b), 0.025) 0px,
+        rgba(var(--term-r), var(--term-g), var(--term-b), 0.025) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+    }
+
+    /* Hover top-right utility bar */
+    .top-tools {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 10px;
+      background: rgba(8, 10, 14, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      -webkit-app-region: no-drag;
+    }
+    .terminal-card:hover .top-tools { opacity: 1; }
+    .alpha-label { font-size: 11px; color: rgba(255, 255, 255, 0.78); }
+    .alpha-slider { width: 58px; accent-color: var(--term-main); cursor: pointer; }
+    .color-picker-wrap {
+      position: relative;
+      width: 15px;
+      height: 15px;
+      border-radius: 99px;
+      border: 1.5px solid rgba(255, 255, 255, 0.7);
+      background: var(--term-main);
+      box-shadow: 0 0 8px rgba(var(--term-r), var(--term-g), var(--term-b), 0.7);
+      cursor: pointer;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .color-picker-wrap input[type="color"] {
+      position: absolute;
+      inset: -6px;
+      width: 28px;
+      height: 28px;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .tool-btn {
+      border: none;
+      background: transparent;
+      color: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tool-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+    /* Shared Inner Layout */
+    .card-inner {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    .prompt-line {
+      font-size: 13px;
+      color: rgba(var(--term-r), var(--term-g), var(--term-b), 0.52);
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+      flex-shrink: 0;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+    }
+
+    .np-block { flex-shrink: 0; margin-bottom: 14px; }
+    .song-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--term-main);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.92), 0 0 14px rgba(var(--term-r), var(--term-g), var(--term-b), 0.55);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .song-title-row .gt { color: var(--term-main); flex-shrink: 0; }
+    .song-title-txt { overflow: hidden; text-overflow: ellipsis; }
+    .song-artist {
+      padding-left: 18px;
+      margin-top: 3px;
+      font-size: 13.5px;
+      color: rgba(var(--term-r), var(--term-g), var(--term-b), 0.76);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ascii-progress {
+      padding-left: 18px;
+      margin-top: 5px;
+      font-size: 13px;
+      color: rgba(var(--term-r), var(--term-g), var(--term-b), 0.86);
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9), 0 0 8px rgba(var(--term-r), var(--term-g), var(--term-b), 0.3);
+    }
+    .ascii-progress .dots { color: rgba(var(--term-r), var(--term-g), var(--term-b), 0.34); }
+    .editorial-rule { display: none; height: 1px; margin: 10px 0 6px; background: currentColor; opacity: 0.16; }
+
+    /* Smooth Scrolling Lyrics Viewport */
+    .lyrics-viewport {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 78%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 78%, transparent 100%);
+    }
+    .lyrics-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding: 6px var(--term-lyric-pad-x);
+      will-change: transform;
+      transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lrc-item {
+      text-align: var(--term-lyric-align);
+      transform-origin: var(--term-lyric-origin);
+      transition: opacity 0.5s ease, filter 0.5s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), color 0.45s ease;
+      opacity: 0.24;
+      filter: blur(1.2px);
+      transform: scale(0.97);
+    }
+    .lrc-item.passed { opacity: 0.28; filter: blur(1.5px); transform: scale(0.96); }
+    .lrc-item.next1 { opacity: 0.54; filter: blur(0.3px); transform: scale(0.99); }
+    .lrc-item.next2 { opacity: 0.32; filter: blur(0.8px); transform: scale(0.97); }
+    .lrc-item.active { opacity: 1 !important; filter: blur(0px) !important; transform: scale(1.03); }
+
+    .lrc-main {
+      font-size: var(--term-lyric-size);
+      font-weight: 700;
+      line-height: 1.34;
+      color: rgba(var(--term-r), var(--term-g), var(--term-b), 0.54);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.92);
+      word-break: break-word;
+      transition: color 0.42s ease, text-shadow 0.42s ease;
+    }
+    .lrc-item.active .lrc-main {
+      color: var(--term-main);
+      text-shadow:
+        0 2px 10px rgba(0, 0, 0, 0.95),
+        0 0 16px rgba(var(--term-r), var(--term-g), var(--term-b), 0.8),
+        0 0 30px rgba(var(--term-r), var(--term-g), var(--term-b), 0.38);
+    }
+    .lrc-sub {
+      margin-top: 4px;
+      font-size: calc(var(--term-lyric-size) * 0.6);
+      color: rgba(var(--term-r), var(--term-g), var(--term-b), 0.42);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+      line-height: 1.36;
+      word-break: break-word;
+    }
+    .lrc-item.active .lrc-sub { color: rgba(var(--term-r), var(--term-g), var(--term-b), 0.78); }
+
+    .controls-bar {
+      flex-shrink: 0;
+      padding-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      -webkit-app-region: no-drag;
+    }
+    .ascii-btn {
+      border: none;
+      background: transparent;
+      color: var(--term-main);
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 8px;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95), 0 0 12px rgba(var(--term-r), var(--term-g), var(--term-b), 0.55);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
+    }
+    .ascii-btn:hover { background: rgba(var(--term-r), var(--term-g), var(--term-b), 0.16); transform: translateY(-1px); }
+
+    /* ========================================================================
+       Theme 2: Paper Editorial (纸墨诗笺 — Warm Rice Paper & Serif Poetry)
+       ======================================================================== */
+    html[data-lyric-theme="paper"] body {
+      font-family: "Songti SC", "SimSun", "STSong", "Georgia", serif;
+    }
+    html[data-lyric-theme="paper"] .terminal-card {
+      background: rgba(246, 242, 232, var(--term-bg-alpha));
+      border: 1px solid rgba(120, 102, 78, calc(var(--term-bg-alpha) * 0.22));
+      color: #2b2622;
+      padding: 24px 28px 18px;
+    }
+    html[data-lyric-theme="paper"] .prompt-line,
+    html[data-lyric-theme="paper"] .ascii-progress,
+    html[data-lyric-theme="paper"] .song-title-row .gt { display: none; }
+    html[data-lyric-theme="paper"] .song-title-row {
+      font-size: 19px;
+      color: #1f1b18;
+      text-shadow: none;
+      justify-content: center;
+    }
+    html[data-lyric-theme="paper"] .song-title-row::before {
+      content: "●";
+      color: #c84b31;
+      font-size: 9px;
+      margin-right: 4px;
+    }
+    html[data-lyric-theme="paper"] .song-artist {
+      padding-left: 0;
+      text-align: center;
+      color: #7c6f63;
+      text-shadow: none;
+      font-size: 12.5px;
+      letter-spacing: 1px;
+    }
+    html[data-lyric-theme="paper"] .editorial-rule { display: block; background: #8c7b6b; opacity: 0.22; }
+    html[data-lyric-theme="paper"] .lrc-item { text-align: center; transform-origin: center center; }
+    html[data-lyric-theme="paper"] .lrc-main {
+      color: rgba(43, 38, 34, 0.42);
+      text-shadow: none;
+      font-weight: 600;
+    }
+    html[data-lyric-theme="paper"] .lrc-item.active .lrc-main {
+      color: #1c1815;
+      text-shadow: none;
+    }
+    html[data-lyric-theme="paper"] .lrc-sub { color: rgba(96, 84, 74, 0.55); text-shadow: none; }
+    html[data-lyric-theme="paper"] .lrc-item.active .lrc-sub { color: #6e5f52; }
+    html[data-lyric-theme="paper"] .ascii-btn {
+      color: #3d352e;
+      text-shadow: none;
+      font-family: "Segoe UI", sans-serif;
+      font-size: 15px;
+    }
+    html[data-lyric-theme="paper"] .ascii-btn:hover { background: rgba(120, 102, 78, 0.14); }
+
+    /* ========================================================================
+       Theme 3: Aurora Mist (柔雾水彩 — Soft Dreamy Pastel Mist)
+       ======================================================================== */
+    html[data-lyric-theme="aurora"] body {
+      font-family: "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+    }
+    html[data-lyric-theme="aurora"] .terminal-card {
+      background:
+        radial-gradient(circle at 18% 20%, rgba(167, 139, 250, calc(var(--term-bg-alpha) * 0.48)), transparent 58%),
+        radial-gradient(circle at 82% 78%, rgba(244, 114, 182, calc(var(--term-bg-alpha) * 0.42)), transparent 58%),
+        radial-gradient(circle at 50% 50%, rgba(56, 189, 248, calc(var(--term-bg-alpha) * 0.28)), transparent 65%),
+        rgba(14, 16, 28, var(--term-bg-alpha));
+      border: 1px solid rgba(255, 255, 255, calc(var(--term-bg-alpha) * 0.16));
+      color: #f8fafc;
+    }
+    html[data-lyric-theme="aurora"] .prompt-line,
+    html[data-lyric-theme="aurora"] .ascii-progress,
+    html[data-lyric-theme="aurora"] .song-title-row .gt { display: none; }
+    html[data-lyric-theme="aurora"] .song-title-row {
+      justify-content: center;
+      font-size: 15px;
+      color: rgba(255, 255, 255, 0.86);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+    html[data-lyric-theme="aurora"] .song-artist {
+      padding-left: 0;
+      text-align: center;
+      color: rgba(226, 232, 240, 0.62);
+      font-size: 12px;
+      text-shadow: none;
+    }
+    html[data-lyric-theme="aurora"] .lrc-item { text-align: center; transform-origin: center center; }
+    html[data-lyric-theme="aurora"] .lrc-main {
+      color: rgba(255, 255, 255, 0.46);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+    html[data-lyric-theme="aurora"] .lrc-item.active .lrc-main {
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(244, 114, 182, 0.55), 0 2px 12px rgba(0, 0, 0, 0.5);
+    }
+    html[data-lyric-theme="aurora"] .lrc-sub { color: rgba(226, 232, 240, 0.55); text-shadow: none; }
+    html[data-lyric-theme="aurora"] .ascii-btn {
+      color: rgba(255, 255, 255, 0.85);
+      text-shadow: none;
+      font-size: 15px;
+    }
+
+    /* ========================================================================
+       Theme 4: Editorial Poster (唱片海报 — Magazine Minimalist)
+       ======================================================================== */
+    html[data-lyric-theme="editorial"] body {
+      font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    }
+    html[data-lyric-theme="editorial"] .terminal-card {
+      background: rgba(15, 16, 20, var(--term-bg-alpha));
+      border: 1px solid rgba(255, 255, 255, calc(var(--term-bg-alpha) * 0.14));
+      color: #f4f4f5;
+      padding: 22px 26px 18px;
+    }
+    html[data-lyric-theme="editorial"] .prompt-line,
+    html[data-lyric-theme="editorial"] .song-title-row .gt { display: none; }
+    html[data-lyric-theme="editorial"] .song-title-row {
+      font-family: "Georgia", "Songti SC", serif;
+      font-style: italic;
+      font-size: 22px;
+      color: #ffffff;
+      text-shadow: none;
+    }
+    html[data-lyric-theme="editorial"] .song-artist {
+      padding-left: 0;
+      font-size: 11.5px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.52);
+      text-shadow: none;
+    }
+    html[data-lyric-theme="editorial"] .ascii-progress {
+      padding-left: 0;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.42);
+      text-shadow: none;
+    }
+    html[data-lyric-theme="editorial"] .ascii-progress .dots { color: rgba(255, 255, 255, 0.18); }
+    html[data-lyric-theme="editorial"] .editorial-rule { display: block; background: #ffffff; opacity: 0.15; }
+    html[data-lyric-theme="editorial"] .lrc-main {
+      color: rgba(255, 255, 255, 0.35);
+      text-shadow: none;
+      font-weight: 600;
+    }
+    html[data-lyric-theme="editorial"] .lrc-item.active .lrc-main {
+      color: #ffffff;
+      text-shadow: none;
+    }
+    html[data-lyric-theme="editorial"] .lrc-sub { color: rgba(255, 255, 255, 0.45); text-shadow: none; }
+    html[data-lyric-theme="editorial"] .ascii-btn {
+      color: rgba(255, 255, 255, 0.78);
+      text-shadow: none;
+      font-size: 14px;
+    }
+
+    /* ========================================================================
+       Theme 5: Rainy Midnight (午夜细雨 — Dark Blue Glass + Soft Falling Rain)
+       ======================================================================== */
+    html[data-lyric-theme="rain"] body {
+      font-family: "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+    }
+    html[data-lyric-theme="rain"] .terminal-card {
+      background: linear-gradient(
+        180deg,
+        rgba(8, 13, 24, var(--term-bg-alpha)) 0%,
+        rgba(12, 20, 36, var(--term-bg-alpha)) 100%
+      );
+      border: 1px solid rgba(125, 211, 252, calc(var(--term-bg-alpha) * 0.22));
+      color: #e0f2fe;
+    }
+    html[data-lyric-theme="rain"] .theme-bg-canvas { display: block; }
+    html[data-lyric-theme="rain"] .prompt-line,
+    html[data-lyric-theme="rain"] .ascii-progress,
+    html[data-lyric-theme="rain"] .song-title-row .gt { display: none; }
+    html[data-lyric-theme="rain"] .song-title-row {
+      justify-content: center;
+      font-size: 16px;
+      color: #bae6fd;
+      text-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    }
+    html[data-lyric-theme="rain"] .song-artist {
+      padding-left: 0;
+      text-align: center;
+      color: rgba(186, 230, 253, 0.62);
+      font-size: 12px;
+      text-shadow: none;
+    }
+    html[data-lyric-theme="rain"] .lrc-item { text-align: center; transform-origin: center center; }
+    html[data-lyric-theme="rain"] .lrc-main {
+      color: rgba(186, 230, 253, 0.36);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+    html[data-lyric-theme="rain"] .lrc-item.active .lrc-main {
+      color: #f0f9ff;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.72), 0 2px 12px rgba(0, 0, 0, 0.7);
+    }
+    html[data-lyric-theme="rain"] .lrc-sub { color: rgba(186, 230, 253, 0.5); text-shadow: none; }
+    html[data-lyric-theme="rain"] .ascii-btn {
+      color: #7dd3fc;
+      text-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+      font-size: 15px;
+    }
+
+    /* ========================================================================
+       Theme 6: Retro Console (复古游戏机 — Arcade Pixel + Blinking Side Tetris)
+       ======================================================================== */
+    html[data-lyric-theme="retro"] body {
+      font-family: "Cascadia Code", "Consolas", "Microsoft YaHei UI", monospace;
+    }
+    html[data-lyric-theme="retro"] .terminal-card {
+      background: rgba(8, 10, 20, var(--term-bg-alpha));
+      border: 3px solid rgba(56, 232, 255, calc(var(--term-bg-alpha) * 0.72));
+      border-radius: 12px;
+      box-shadow:
+        inset 0 0 0 2px rgba(255, 110, 168, calc(var(--term-bg-alpha) * 0.45)),
+        0 0 24px rgba(56, 232, 255, 0.25);
+      padding: 16px 18px 14px;
+      color: #fef08a;
+    }
+    html[data-lyric-theme="retro"] .theme-bg-canvas { display: block; }
+    html[data-lyric-theme="retro"] .prompt-line {
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      color: #38e8ff;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    html[data-lyric-theme="retro"] .song-title-row {
+      justify-content: center;
+      font-size: 16px;
+      color: #fbbf24;
+      text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.9), 0 0 12px rgba(251, 191, 36, 0.55);
+    }
+    html[data-lyric-theme="retro"] .song-title-row .gt { color: #ff5c77; }
+    html[data-lyric-theme="retro"] .song-artist {
+      padding-left: 0;
+      text-align: center;
+      color: #a78bfa;
+      font-size: 12px;
+    }
+    html[data-lyric-theme="retro"] .ascii-progress {
+      padding-left: 0;
+      text-align: center;
+      font-size: 11.5px;
+      color: #4cff88;
+    }
+    html[data-lyric-theme="retro"] .lyrics-track {
+      padding-left: 52px;
+      padding-right: 52px;
+    }
+    html[data-lyric-theme="retro"] .lrc-item {
+      text-align: center;
+      transform-origin: center center;
+    }
+    html[data-lyric-theme="retro"] .lrc-item:nth-child(7n+1) .lrc-main { color: #38e8ff; text-shadow: 2px 2px 0 rgba(0,0,0,0.85); }
+    html[data-lyric-theme="retro"] .lrc-item:nth-child(7n+2) .lrc-main { color: #fbbf24; text-shadow: 2px 2px 0 rgba(0,0,0,0.85); }
+    html[data-lyric-theme="retro"] .lrc-item:nth-child(7n+3) .lrc-main { color: #a78bfa; text-shadow: 2px 2px 0 rgba(0,0,0,0.85); }
+    html[data-lyric-theme="retro"] .lrc-item:nth-child(7n+4) .lrc-main { color: #4cff88; text-shadow: 2px 2px 0 rgba(0,0,0,0.85); }
+    html[data-lyric-theme="retro"] .lrc-item:nth-child(7n+5) .lrc-main { color: #ff5c77; text-shadow: 2px 2px 0 rgba(0,0,0,0.85); }
+    html[data-lyric-theme="retro"] .lrc-item:nth-child(7n+6) .lrc-main { color: #60a5fa; text-shadow: 2px 2px 0 rgba(0,0,0,0.85); }
+    html[data-lyric-theme="retro"] .lrc-item:nth-child(7n)   .lrc-main { color: #fb923c; text-shadow: 2px 2px 0 rgba(0,0,0,0.85); }
+    html[data-lyric-theme="retro"] .lrc-item.active .lrc-main {
+      filter: drop-shadow(0 0 14px currentColor) drop-shadow(0 0 24px rgba(255, 255, 255, 0.4));
+    }
+    html[data-lyric-theme="retro"] .lrc-sub { color: rgba(167, 139, 250, 0.72); }
+    html[data-lyric-theme="retro"] .controls-bar { gap: 18px; }
+    html[data-lyric-theme="retro"] .ascii-btn {
+      font-size: 14px;
+      padding: 4px 10px;
+      border: 2px solid rgba(56, 232, 255, 0.55);
+      background: rgba(255, 92, 119, 0.16);
+      color: #fef08a;
+      border-radius: 6px;
+      text-shadow: 1px 1px 0 #000;
+    }
+    html[data-lyric-theme="retro"] .ascii-btn:hover {
+      background: rgba(56, 232, 255, 0.28);
+      border-color: #fbbf24;
+    }
+
+    /* ========================================================================
+       Theme 7: Neon Highway (霓虹公路 — Endless Colorful Road + Receding Notes)
+       ======================================================================== */
+    html[data-lyric-theme="highway"] body {
+      font-family: "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+    }
+    html[data-lyric-theme="highway"] .terminal-card {
+      background: rgba(6, 7, 16, var(--term-bg-alpha));
+      border: 1px solid rgba(255, 110, 168, calc(var(--term-bg-alpha) * 0.32));
+      color: #f8fafc;
+    }
+    html[data-lyric-theme="highway"] .theme-bg-canvas { display: block; }
+    html[data-lyric-theme="highway"] .prompt-line,
+    html[data-lyric-theme="highway"] .ascii-progress,
+    html[data-lyric-theme="highway"] .song-title-row .gt { display: none; }
+    html[data-lyric-theme="highway"] .song-title-row {
+      justify-content: center;
+      font-size: 16px;
+      color: #ff9ec7;
+      text-shadow: 0 0 12px rgba(255, 110, 168, 0.55);
+    }
+    html[data-lyric-theme="highway"] .song-artist {
+      padding-left: 0;
+      text-align: center;
+      color: rgba(125, 211, 252, 0.78);
+      font-size: 12px;
+    }
+    html[data-lyric-theme="highway"] .lrc-item { text-align: center; transform-origin: center center; }
+    html[data-lyric-theme="highway"] .lrc-item:nth-child(4n+1) .lrc-main { color: #ff6ea8; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+    html[data-lyric-theme="highway"] .lrc-item:nth-child(4n+2) .lrc-main { color: #38e8ff; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+    html[data-lyric-theme="highway"] .lrc-item:nth-child(4n+3) .lrc-main { color: #fbbf24; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+    html[data-lyric-theme="highway"] .lrc-item:nth-child(4n)   .lrc-main { color: #a78bfa; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+    html[data-lyric-theme="highway"] .lrc-item.active .lrc-main {
+      filter: drop-shadow(0 0 14px currentColor) drop-shadow(0 0 26px rgba(255, 255, 255, 0.45));
+    }
+    html[data-lyric-theme="highway"] .ascii-btn {
+      color: #38e8ff;
+      text-shadow: 0 0 10px rgba(56, 232, 255, 0.5);
+      font-size: 15px;
+    }
+
+    /* ========================================================================
+       Theme 8: Hanabi Fireworks (花火大会 — Pixel Rockets & Sequential Streaks)
+       ======================================================================== */
+    html[data-lyric-theme="fireworks"] body {
+      font-family: "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+    }
+    html[data-lyric-theme="fireworks"] .terminal-card {
+      background: rgba(6, 7, 15, var(--term-bg-alpha));
+      border: 1px solid rgba(251, 191, 36, calc(var(--term-bg-alpha) * 0.3));
+      color: #f8fafc;
+    }
+    html[data-lyric-theme="fireworks"] .theme-bg-canvas { display: block; }
+    html[data-lyric-theme="fireworks"] .prompt-line,
+    html[data-lyric-theme="fireworks"] .ascii-progress,
+    html[data-lyric-theme="fireworks"] .song-title-row .gt { display: none; }
+    html[data-lyric-theme="fireworks"] .song-title-row {
+      justify-content: center;
+      font-size: 16px;
+      color: #fef08a;
+      text-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+    }
+    html[data-lyric-theme="fireworks"] .song-artist {
+      padding-left: 0;
+      text-align: center;
+      color: rgba(255, 179, 217, 0.8);
+      font-size: 12px;
+    }
+    html[data-lyric-theme="fireworks"] .lrc-item { text-align: center; transform-origin: center center; }
+    html[data-lyric-theme="fireworks"] .lrc-item:nth-child(5n+1) .lrc-main { color: #fbbf24; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+    html[data-lyric-theme="fireworks"] .lrc-item:nth-child(5n+2) .lrc-main { color: #ff6ea8; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+    html[data-lyric-theme="fireworks"] .lrc-item:nth-child(5n+3) .lrc-main { color: #38e8ff; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+    html[data-lyric-theme="fireworks"] .lrc-item:nth-child(5n+4) .lrc-main { color: #fb923c; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+    html[data-lyric-theme="fireworks"] .lrc-item:nth-child(5n)   .lrc-main { color: #a78bfa; text-shadow: 0 2px 8px rgba(0,0,0,0.9); }
+    html[data-lyric-theme="fireworks"] .lrc-item.active .lrc-main {
+      filter: drop-shadow(0 0 14px currentColor) drop-shadow(0 0 26px rgba(255, 255, 255, 0.45));
+    }
+    html[data-lyric-theme="fireworks"] .ascii-btn {
+      color: #fbbf24;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+      font-size: 15px;
+    }
+
+    /* ========================================================================
+       Theme 9: Solar System & Milky Way (太阳系 — Center Galaxy + Border Orbit)
+       ======================================================================== */
+    html[data-lyric-theme="solar"] body {
+      font-family: "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+    }
+    html[data-lyric-theme="solar"] .terminal-card {
+      background: rgba(5, 7, 16, var(--term-bg-alpha));
+      border: 1px solid rgba(147, 197, 253, calc(var(--term-bg-alpha) * 0.28));
+      color: #f1f5f9;
+    }
+    html[data-lyric-theme="solar"] .theme-bg-canvas { display: block; }
+    html[data-lyric-theme="solar"] .card-inner {
+      padding: 26px 32px 24px;
+    }
+    html[data-lyric-theme="solar"] .prompt-line,
+    html[data-lyric-theme="solar"] .ascii-progress,
+    html[data-lyric-theme="solar"] .song-title-row .gt { display: none; }
+    html[data-lyric-theme="solar"] .song-title-row {
+      justify-content: center;
+      font-size: 16px;
+      color: #fef08a;
+      text-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+    }
+    html[data-lyric-theme="solar"] .song-artist {
+      padding-left: 0;
+      text-align: center;
+      color: rgba(147, 197, 253, 0.82);
+      font-size: 12px;
+    }
+    html[data-lyric-theme="solar"] .lrc-item { text-align: center; transform-origin: center center; }
+    html[data-lyric-theme="solar"] .lrc-item .lrc-main {
+      color: rgba(226, 232, 240, 0.86);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+    html[data-lyric-theme="solar"] .lrc-item.active .lrc-main {
+      color: #fef08a;
+      text-shadow: 0 0 14px rgba(251, 191, 36, 0.8), 0 0 28px rgba(96, 165, 250, 0.65);
+    }
+    html[data-lyric-theme="solar"] .ascii-btn {
+      color: #93c5fd;
+      text-shadow: 0 0 10px rgba(96, 165, 250, 0.55);
+      font-size: 15px;
+    }
+
+    /* ========================================================================
+       Theme 10: Aquarium Fish Tank (海底鱼缸 — Sand + Scallops + Bubbles + Fish)
+       ======================================================================== */
+    html[data-lyric-theme="ocean"] body {
+      font-family: "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+    }
+    html[data-lyric-theme="ocean"] .terminal-card {
+      background: rgba(4, 34, 58, var(--term-bg-alpha));
+      border: 3px solid rgba(125, 211, 252, 0.55);
+      border-radius: 16px;
+      box-shadow: inset 0 0 26px rgba(56, 189, 248, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      color: #f0f9ff;
+    }
+    html[data-lyric-theme="ocean"] .theme-bg-canvas { display: block; }
+    html[data-lyric-theme="ocean"] .card-inner {
+      padding: 22px 24px 56px;
+    }
+    html[data-lyric-theme="ocean"] .prompt-line,
+    html[data-lyric-theme="ocean"] .ascii-progress,
+    html[data-lyric-theme="ocean"] .song-title-row .gt { display: none; }
+    html[data-lyric-theme="ocean"] .song-title-row {
+      justify-content: center;
+      font-size: 16px;
+      color: #bae6fd;
+      text-shadow: 0 2px 10px rgba(2, 132, 199, 0.7);
+    }
+    html[data-lyric-theme="ocean"] .song-artist {
+      padding-left: 0;
+      text-align: center;
+      color: rgba(186, 230, 253, 0.78);
+      font-size: 12px;
+    }
+    html[data-lyric-theme="ocean"] .lrc-item { text-align: center; transform-origin: center center; }
+    html[data-lyric-theme="ocean"] .lrc-item .lrc-main {
+      color: rgba(224, 242, 254, 0.88);
+      text-shadow: 0 2px 8px rgba(2, 20, 38, 0.9);
+    }
+    html[data-lyric-theme="ocean"] .lrc-item.active .lrc-main {
+      color: #67e8f9;
+      text-shadow: 0 0 14px rgba(103, 232, 249, 0.85), 0 0 28px rgba(56, 189, 248, 0.65);
+    }
+    html[data-lyric-theme="ocean"] .ascii-btn {
+      color: #7dd3fc;
+      text-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+      font-size: 15px;
+    }
+    html.locked .top-tools,
+    html.locked .controls-bar,
+    html.locked .rz {
+      display: none !important;
+    }
+    html.locked .terminal-card {
+      -webkit-app-region: no-drag;
+    }
+  </style>
+</head>
+<body>
+  <div class="rz rz-n" data-dir="n"></div>
+  <div class="rz rz-s" data-dir="s"></div>
+  <div class="rz rz-w" data-dir="w"></div>
+  <div class="rz rz-e" data-dir="e"></div>
+  <div class="rz rz-nw" data-dir="nw"></div>
+  <div class="rz rz-ne" data-dir="ne"></div>
+  <div class="rz rz-sw" data-dir="sw"></div>
+  <div class="rz rz-se" data-dir="se"></div>
+
+  <div class="terminal-card" id="card">
+    <canvas class="theme-bg-canvas" id="rainCanvas"></canvas>
+
+    <div class="top-tools">
+      <button class="tool-btn" id="btnCycleTheme" title="切换桌面歌词主题">极客终端</button>
+      <label class="color-picker-wrap" id="colorPickerWrap" title="自定义终端字体与荧光颜色">
+        <input type="color" id="colorPicker" value="#4cff88" />
+      </label>
+      <span class="alpha-label" id="alphaTxt">92%</span>
+      <input class="alpha-slider" id="alphaSlider" type="range" min="0" max="1" step="0.02" value="0.92" title="调节背景透明度 (0% 为完全透明)" />
+      <button class="tool-btn" id="btnFontDown" title="缩小歌词字体">A-</button>
+      <button class="tool-btn" id="btnFontUp" title="放大歌词字体">A+</button>
+      <button class="tool-btn" id="btnLock" title="锁定桌面歌词（鼠标点击穿透，可从托盘或设置解锁）">🔓</button>
+      <button class="tool-btn" id="btnClose" title="关闭桌面歌词">✕</button>
+    </div>
+
+    <div class="card-inner">
+      <div class="np-block">
+        <div class="prompt-line">karin@ono:~$ now-playing</div>
+        <div class="song-title-row">
+          <span class="gt">&gt;</span>
+          <span class="song-title-txt" id="songTitle">Waiting for music...</span>
+        </div>
+        <div class="song-artist" id="songArtist">Iris Music</div>
+        <div class="ascii-progress" id="asciiProgress">[....................] 0:00/0:00</div>
+        <div class="editorial-rule"></div>
+      </div>
+
+      <div class="prompt-line">karin@ono:~$ lyrics --follow</div>
+
+      <div class="lyrics-viewport" id="lyricsViewport">
+        <div class="lyrics-track" id="lyricsTrack">
+          <div class="lrc-item active">
+            <div class="lrc-main">等待播放歌曲...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <button class="ascii-btn" id="btnPrev" title="上一首">[ &lt;&lt; ]</button>
+        <button class="ascii-btn" id="btnPlay" title="播放 / 暂停">[ || ]</button>
+        <button class="ascii-btn" id="btnNext" title="下一首">[ &gt;&gt; ]</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const songTitle = document.getElementById('songTitle');
+    const songArtist = document.getElementById('songArtist');
+    const asciiProgress = document.getElementById('asciiProgress');
+    const lyricsViewport = document.getElementById('lyricsViewport');
+    const lyricsTrack = document.getElementById('lyricsTrack');
+    const btnPlay = document.getElementById('btnPlay');
+    const alphaSlider = document.getElementById('alphaSlider');
+    const alphaTxt = document.getElementById('alphaTxt');
+    const colorPicker = document.getElementById('colorPicker');
+    const colorPickerWrap = document.getElementById('colorPickerWrap');
+    const btnCycleTheme = document.getElementById('btnCycleTheme');
+    const rainCanvas = document.getElementById('rainCanvas');
+
+    const THEMES = [
+      { id: 'terminal', label: '极客终端', en: 'Terminal' },
+      { id: 'rain', label: '午夜细雨', en: 'Midnight Rain' },
+      { id: 'retro', label: '复古游戏机', en: 'Retro Console' },
+      { id: 'highway', label: '霓虹公路', en: 'Neon Highway' },
+      { id: 'fireworks', label: '花火大会', en: 'Fireworks' },
+      { id: 'solar', label: '太阳系', en: 'Solar System' },
+      { id: 'ocean', label: '海底鱼缸', en: 'Aquarium' },
+    ];
+    let currentTheme = 'terminal';
+    let currentLang = 'zh';
+    let currentFontSize = 22;
+    let isTrackPlaying = false;
+
+    function applyTheme(themeId) {
+      const found = THEMES.find((t) => t.id === themeId) || THEMES[0];
+      currentTheme = found.id;
+      document.documentElement.setAttribute('data-lyric-theme', found.id);
+      btnCycleTheme.textContent = currentLang === 'en' ? found.en : found.label;
+      colorPickerWrap.style.display = found.id === 'terminal' ? 'block' : 'none';
+      requestAnimationFrame(() => {
+        if (lastActiveIdx >= 0) scrollToActive(lastActiveIdx, true);
+      });
+    }
+
+    btnCycleTheme.onclick = () => {
+      const idx = THEMES.findIndex((t) => t.id === currentTheme);
+      const next = THEMES[(idx + 1) % THEMES.length];
+      applyTheme(next.id);
+      window.olbyine.updateSettings({ floatingTheme: next.id });
+    };
+
+    function applyColor(hex) {
+      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(String(hex || '').trim());
+      if (!m) return;
+      document.documentElement.style.setProperty('--term-r', String(parseInt(m[1], 16)));
+      document.documentElement.style.setProperty('--term-g', String(parseInt(m[2], 16)));
+      document.documentElement.style.setProperty('--term-b', String(parseInt(m[3], 16)));
+      colorPicker.value = `#${m[1]}${m[2]}${m[3]}`;
+    }
+
+    colorPicker.oninput = (e) => {
+      applyColor(e.target.value);
+      window.olbyine.updateSettings({ floatingColor: e.target.value });
+    };
+
+    function applyOpacity(val) {
+      const v = Math.max(0, Math.min(1, Number(val)));
+      document.documentElement.style.setProperty('--term-bg-alpha', String(v));
+      alphaSlider.value = String(v);
+      alphaTxt.textContent = `${Math.round(v * 100)}%`;
+    }
+
+    function applyFontSize(size) {
+      const s = Math.max(14, Math.min(36, Math.round(Number(size) || 22)));
+      currentFontSize = s;
+      document.documentElement.style.setProperty('--term-lyric-size', `${s}px`);
+      requestAnimationFrame(() => {
+        if (lastActiveIdx >= 0) scrollToActive(lastActiveIdx, true);
+      });
+    }
+
+    function applyPaddingAndAlign(padX, align) {
+      if (padX !== undefined) {
+        const p = Math.max(0, Math.min(100, Math.round(Number(padX) || 0)));
+        document.documentElement.style.setProperty('--term-lyric-pad-x', `${p}px`);
+      }
+      if (align !== undefined) {
+        const a = align === 'center' ? 'center' : 'left';
+        document.documentElement.style.setProperty('--term-lyric-align', a);
+        document.documentElement.style.setProperty('--term-lyric-origin', a === 'center' ? 'center center' : 'left center');
+      }
+      requestAnimationFrame(() => {
+        if (lastActiveIdx >= 0) scrollToActive(lastActiveIdx, true);
+      });
+    }
+
+    alphaSlider.oninput = (e) => {
+      const v = Number(e.target.value);
+      applyOpacity(v);
+      window.olbyine.updateSettings({ floatingOpacity: v });
+    };
+    document.getElementById('btnFontDown').onclick = () => {
+      applyFontSize(currentFontSize - 2);
+      window.olbyine.updateSettings({ floatingFontSize: currentFontSize });
+    };
+    document.getElementById('btnFontUp').onclick = () => {
+      applyFontSize(currentFontSize + 2);
+      window.olbyine.updateSettings({ floatingFontSize: currentFontSize });
+    };
+
+    window.olbyine.onFloatingSettingsUpdate((s) => {
+      if (!s) return;
+      if (s.language) {
+        currentLang = s.language === 'en' ? 'en' : 'zh';
+        applyTheme(currentTheme);
+      }
+      if (s.floatingTheme) applyTheme(s.floatingTheme);
+      if (s.floatingOpacity !== undefined) applyOpacity(s.floatingOpacity);
+      if (s.floatingFontSize !== undefined) applyFontSize(s.floatingFontSize);
+      if (s.floatingColor) applyColor(s.floatingColor);
+      if (s.floatingPaddingX !== undefined || s.floatingAlign !== undefined) {
+        applyPaddingAndAlign(s.floatingPaddingX, s.floatingAlign);
+      }
+    });
+
+    document.getElementById('btnPrev').onclick = () => window.olbyine.sendFloatingControl('prev');
+    btnPlay.onclick = () => window.olbyine.sendFloatingControl('toggle');
+    document.getElementById('btnNext').onclick = () => window.olbyine.sendFloatingControl('next');
+    document.getElementById('btnClose').onclick = () => window.olbyine.toggleFloatingLyrics();
+    const btnLock = document.getElementById('btnLock');
+    if (btnLock) {
+      btnLock.onclick = () => window.olbyine.setFloatingIgnoreMouse(true);
+    }
+    if (window.olbyine.onFloatingLockChanged) {
+      window.olbyine.onFloatingLockChanged((locked) => {
+        document.documentElement.classList.toggle('locked', !!locked);
+        if (btnLock) btnLock.textContent = locked ? '🔒' : '🔓';
+      });
+    }
+
+    // Custom 8-direction drag-to-resize using Pointer Capture
+    let resizeState = null;
+    document.querySelectorAll('.rz').forEach((handle) => {
+      handle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        handle.setPointerCapture(e.pointerId);
+        resizeState = {
+          dir: handle.dataset.dir,
+          pointerId: e.pointerId,
+          startX: e.screenX,
+          startY: e.screenY,
+          bounds: { x: window.screenX, y: window.screenY, width: window.outerWidth, height: window.outerHeight },
+        };
+      });
+      handle.addEventListener('pointermove', (e) => {
+        if (!resizeState || resizeState.pointerId !== e.pointerId) return;
+        const dx = e.screenX - resizeState.startX;
+        const dy = e.screenY - resizeState.startY;
+        const { dir, bounds } = resizeState;
+        let { x, y, width, height } = bounds;
+        if (dir.includes('e')) width = Math.max(240, bounds.width + dx);
+        if (dir.includes('s')) height = Math.max(180, bounds.height + dy);
+        if (dir.includes('w')) {
+          const nw = Math.max(240, bounds.width - dx);
+          x = bounds.x + (bounds.width - nw);
+          width = nw;
+        }
+        if (dir.includes('n')) {
+          const nh = Math.max(180, bounds.height - dy);
+          y = bounds.y + (bounds.height - nh);
+          height = nh;
+        }
+        window.olbyine.setFloatingBounds({ x, y, width, height });
+      });
+      const end = (e) => {
+        if (!resizeState || resizeState.pointerId !== e.pointerId) return;
+        try { handle.releasePointerCapture(e.pointerId); } catch (_) {}
+        resizeState = null;
+        window.olbyine.saveFloatingBounds();
+      };
+      handle.addEventListener('pointerup', end);
+      handle.addEventListener('pointercancel', end);
+    });
+
+    // Subtle soft rain animation ('rain') & blinking side pixel Tetris blocks ('retro')
+    const drops = Array.from({ length: 34 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      len: 10 + Math.random() * 18,
+      speed: 0.002 + Math.random() * 0.0035,
+      alpha: 0.08 + Math.random() * 0.16,
+    }));
+
+    const RETRO_SHAPES = [
+      { color: '#38e8ff', cells: [[0,0],[0,1],[0,2],[0,3]] }, // I
+      { color: '#fbbf24', cells: [[0,0],[1,0],[0,1],[1,1]] }, // O
+      { color: '#a78bfa', cells: [[1,0],[0,1],[1,1],[2,1]] }, // T
+      { color: '#4cff88', cells: [[1,0],[2,0],[0,1],[1,1]] }, // S
+      { color: '#ff5c77', cells: [[0,0],[1,0],[1,1],[2,1]] }, // Z
+      { color: '#60a5fa', cells: [[0,0],[0,1],[1,1],[2,1]] }, // J
+      { color: '#fb923c', cells: [[2,0],[0,1],[1,1],[2,1]] }, // L
+    ];
+    const sideBlocks = Array.from({ length: 12 }, (_, idx) => ({
+      side: idx % 2 === 0 ? 'left' : 'right',
+      slotY: 0.22 + (Math.floor(idx / 2) / 6) * 0.62,
+      shapeIdx: idx % RETRO_SHAPES.length,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.045 + Math.random() * 0.04,
+      tick: 0,
+    }));
+
+    let hwScroll = 0;
+    const hwNotes = Array.from({ length: 14 }, (_, i) => ({
+      z: (i / 14) + 0.04,
+      side: i % 2 === 0 ? -1 : 1,
+      offset: 1.12 + (i % 3) * 0.16,
+      glyph: ['♪', '♫', '♬'][i % 3],
+      color: ['#ff6ea8', '#38e8ff', '#fbbf24', '#4cff88', '#a78bfa'][i % 5],
+    }));
+
+    // Floating Fireworks state
+    const fwState = { rockets: [], bursts: [], lastLaunch: 0 };
+    const FW_COLORS = ['#ff6ea8', '#fbbf24', '#38e8ff', '#4cff88', '#a78bfa', '#fb923c', '#fef08a'];
+
+    // Floating Solar System (Center Milky Way + Border-Orbiting Sun & 8 Planets)
+    const galaxyStars = Array.from({ length: 220 }, (_, i) => {
+      const arm = i % 4;
+      const dist = Math.pow(Math.random(), 0.72); // denser near core
+      const baseAngle = (arm / 4) * Math.PI * 2 + dist * 4.4 + (Math.random() - 0.5) * (0.45 + dist * 0.55);
+      const palette = ['#fef3c7', '#93c5fd', '#c4b5fd', '#f9a8d4', '#67e8f9', '#ffffff'];
+      return {
+        dist,
+        angle: baseAngle,
+        r: 0.7 + Math.random() * 1.5,
+        color: dist < 0.22 ? '#fef08a' : palette[i % palette.length],
+        alpha: 0.25 + (1 - dist * 0.65) * 0.65,
+      };
+    });
+    let galaxyRot = 0;
+    let solarBorderT = 0;
+    const FLOAT_PLANETS = [
+      { name: 'Mercury', lag: 0.032, r: 3.0, c1: '#d6d3d1', c2: '#78716c', wave: 3.0 },
+      { name: 'Venus',   lag: 0.056, r: 4.3, c1: '#fef3c7', c2: '#d97706', wave: -3.5 },
+      { name: 'Earth',   lag: 0.084, r: 4.8, c1: '#60a5fa', c2: '#1d4ed8', wave: 3.8, earth: true },
+      { name: 'Mars',    lag: 0.110, r: 3.8, c1: '#fb923c', c2: '#b91c1c', wave: -3.0 },
+      { name: 'Jupiter', lag: 0.146, r: 7.4, c1: '#fef3c7', c2: '#b45309', wave: 4.0, jupiter: true },
+      { name: 'Saturn',  lag: 0.188, r: 6.2, c1: '#fef08a', c2: '#a16207', wave: -4.2, saturn: true },
+      { name: 'Uranus',  lag: 0.224, r: 5.0, c1: '#cffafe', c2: '#0891b2', wave: 3.2 },
+      { name: 'Neptune', lag: 0.256, r: 4.8, c1: '#93c5fd', c2: '#1d4ed8', wave: -3.2 },
+    ];
+
+    // Map normalized progress s in [0, 1) to a point + inward normal along the card's rectangular border
+    function getRectOrbitPoint(s, w, h, m = 16) {
+      const p = ((s % 1) + 1) % 1;
+      const rw = Math.max(40, w - m * 2);
+      const rh = Math.max(40, h - m * 2);
+      const perim = 2 * (rw + rh);
+      let d = p * perim;
+      if (d < rw) return { x: m + d, y: m, nx: 0, ny: 1 };
+      d -= rw;
+      if (d < rh) return { x: w - m, y: m + d, nx: -1, ny: 0 };
+      d -= rh;
+      if (d < rw) return { x: w - m - d, y: h - m, nx: 0, ny: -1 };
+      d -= rw;
+      return { x: m, y: h - m - d, nx: 1, ny: 0 };
+    }
+
+    function drawFloatPixelPause(ctx, w, h) {
+      const letters = [
+        { color: '#ff6ea8', rows: ['11110','10001','10001','11110','10000','10000','10000'] },
+        { color: '#fbbf24', rows: ['01110','10001','10001','11111','10001','10001','10001'] },
+        { color: '#4cff88', rows: ['10001','10001','10001','10001','10001','10001','01110'] },
+        { color: '#38e8ff', rows: ['01111','10000','10000','01110','00001','00001','11110'] },
+        { color: '#a78bfa', rows: ['11111','10000','10000','11110','10000','10000','11111'] },
+      ];
+      const px = Math.max(3, Math.round(Math.min(w, h) / 64));
+      const totalW = (5 * 5 + 4 * 2) * px;
+      const totalH = 7 * px;
+      const sx = Math.round((w - totalW) / 2);
+      const sy = Math.round((h - totalH) / 2);
+      const pulse = 0.72 + 0.28 * Math.sin(performance.now() * 0.0045);
+
+      ctx.save();
+      const padX = px * 2.5, padY = px * 1.8;
+      ctx.fillStyle = 'rgba(8, 10, 20, 0.78)';
+      ctx.fillRect(sx - padX, sy - padY, totalW + padX * 2, totalH + padY * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = Math.max(1.5, px * 0.4);
+      ctx.strokeRect(sx - padX, sy - padY, totalW + padX * 2, totalH + padY * 2);
+
+      ctx.globalAlpha = pulse;
+      letters.forEach((lt, li) => {
+        const ox = sx + li * 7 * px;
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 5; c++) {
+            if (lt.rows[r][c] !== '1') continue;
+            const x = ox + c * px, y = sy + r * px;
+            ctx.fillStyle = lt.color;
+            ctx.shadowColor = lt.color;
+            ctx.shadowBlur = 8;
+            ctx.fillRect(x, y, px - 1, px - 1);
+          }
+        }
+      });
+      ctx.restore();
+    }
+
+    // Floating Aquarium Fish Tank state (realistic painterly style + 3 scallops + sea turtle)
+    const tankFish = Array.from({ length: 6 }, (_, i) => ({
+      x: Math.random(),
+      y: 0.16 + Math.random() * 0.56,
+      dir: i % 2 === 0 ? 1 : -1,
+      speed: 0.0005 + Math.random() * 0.00055,
+      size: 8.5 + Math.random() * 4.5,
+      phase: Math.random() * Math.PI * 2,
+      top:   ['#b45309', '#1e3a8a', '#ca8a04', '#9d174d', '#0f766e', '#334155'][i],
+      mid:   ['#ea580c', '#2563eb', '#eab308', '#e11d48', '#14b8a6', '#64748b'][i],
+      belly: ['#fed7aa', '#93c5fd', '#fef9c3', '#fecdd3', '#ccfbf1', '#e2e8f0'][i],
+      fin:   ['rgba(251,146,60,0.65)', 'rgba(250,204,21,0.7)', 'rgba(253,224,71,0.6)', 'rgba(251,113,133,0.58)', 'rgba(94,234,212,0.55)', 'rgba(148,163,184,0.52)'][i],
+    }));
+    const tankScallops = [
+      { x: 0.20, phase: 0,           c1: '#ead8c5', c2: '#9c836c' },
+      { x: 0.52, phase: 2.1,         c1: '#e4d2cc', c2: '#947870' },
+      { x: 0.82, phase: 4.2,         c1: '#ddd4c8', c2: '#8a7c6c' },
+    ];
+    const tankTurtle = { x: 0.36, dir: 1, speed: 0.00028, phase: 0 };
+    const tankBubbles = [];
+
+    function bgEffectLoop() {
+      if (currentTheme === 'rain' || currentTheme === 'retro' || currentTheme === 'highway' || currentTheme === 'fireworks' || currentTheme === 'solar' || currentTheme === 'ocean') {
+        const w = rainCanvas.clientWidth;
+        const h = rainCanvas.clientHeight;
+        if (rainCanvas.width !== w || rainCanvas.height !== h) {
+          rainCanvas.width = w;
+          rainCanvas.height = h;
+        }
+        const ctx = rainCanvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        if (currentTheme === 'rain') {
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 1;
+          for (const d of drops) {
+            d.y += d.speed;
+            if (d.y > 1.1) { d.y = -0.1; d.x = Math.random(); }
+            ctx.globalAlpha = d.alpha;
+            ctx.beginPath();
+            ctx.moveTo(d.x * w, d.y * h);
+            ctx.lineTo(d.x * w - 2, d.y * h + d.len);
+            ctx.stroke();
+          }
+        } else if (currentTheme === 'retro') {
+          const cell = 9;
+          for (const b of sideBlocks) {
+            b.phase += b.speed;
+            b.tick++;
+            if (b.tick > 150 && Math.sin(b.phase) < -0.95) {
+              b.shapeIdx = (b.shapeIdx + 1 + Math.floor(Math.random() * 3)) % RETRO_SHAPES.length;
+              b.tick = 0;
+            }
+            const tpl = RETRO_SHAPES[b.shapeIdx];
+            const blink = 0.22 + 0.78 * (0.5 + 0.5 * Math.sin(b.phase));
+            const ox = b.side === 'left' ? 14 : (w - 14 - cell * 3);
+            const oy = Math.round(b.slotY * h + Math.sin(b.phase * 0.5) * 3);
+
+            ctx.save();
+            ctx.globalAlpha = blink;
+            for (const [cx, cy] of tpl.cells) {
+              const px = ox + cx * cell;
+              const py = oy + cy * cell;
+              ctx.fillStyle = tpl.color;
+              ctx.shadowColor = tpl.color;
+              ctx.shadowBlur = 8;
+              ctx.fillRect(px, py, cell - 1, cell - 1);
+              ctx.shadowBlur = 0;
+              ctx.fillStyle = 'rgba(255,255,255,0.45)';
+              ctx.fillRect(px + 1, py + 1, cell - 3, 1.5);
+            }
+            ctx.restore();
+          }
+        } else if (currentTheme === 'highway') {
+          const horizonY = h * 0.36;
+          const roadH = h - horizonY;
+          const cx = w / 2;
+          const topHalfW = w * 0.08;
+          const botHalfW = w * 0.48;
+          if (isTrackPlaying) {
+            hwScroll = (hwScroll + 0.0028) % 1;
+          }
+
+          const proj = (z, laneNorm) => {
+            const p = Math.pow(z, 1.7);
+            const y = horizonY + p * roadH;
+            const halfW = topHalfW + p * (botHalfW - topHalfW);
+            return { x: cx + laneNorm * halfW, y, halfW, scale: 0.35 + p * 1.1 };
+          };
+
+          ctx.save();
+          // Horizon glow line
+          ctx.strokeStyle = 'rgba(255, 110, 168, 0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, horizonY);
+          ctx.lineTo(w, horizonY);
+          ctx.stroke();
+
+          // Horizontal moving colorful road lines
+          for (let i = 0; i < 10; i++) {
+            const z = ((i / 10) + hwScroll) % 1;
+            if (z < 0.03) continue;
+            const pr = proj(z, 0);
+            const hue = (i * 36 + hwScroll * 180) % 360;
+            ctx.strokeStyle = `hsla(${hue}, 95%, 64%, ${0.14 + z * 0.32})`;
+            ctx.lineWidth = 1 + z * 1.2;
+            ctx.beginPath();
+            ctx.moveTo(cx - pr.halfW, pr.y);
+            ctx.lineTo(cx + pr.halfW, pr.y);
+            ctx.stroke();
+          }
+
+          // Perspective lane edges (colorful neon)
+          const lanes = [
+            { l: -1, c: 'rgba(255,110,168,0.52)', w: 2 },
+            { l: 1, c: 'rgba(56,232,255,0.52)', w: 2 },
+            { l: -0.33, c: 'rgba(167,139,250,0.32)', w: 1.2 },
+            { l: 0.33, c: 'rgba(76,255,136,0.32)', w: 1.2 },
+          ];
+          for (const ln of lanes) {
+            const a = proj(0.01, ln.l);
+            const b = proj(1, ln.l);
+            ctx.strokeStyle = ln.c;
+            ctx.lineWidth = ln.w;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+
+          // Roadside glowing musical notes receding smoothly past both sides
+          for (const n of hwNotes) {
+            if (isTrackPlaying) {
+              n.z += 0.0026;
+              if (n.z > 1.08) n.z = 0.04;
+            }
+            const pr = proj(n.z, n.side * n.offset);
+            ctx.globalAlpha = Math.min(0.82, n.z * 1.4) * (n.z > 0.88 ? (1.08 - n.z) / 0.2 : 1);
+            ctx.font = `700 ${Math.round(16 * pr.scale)}px "Segoe UI Symbol", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = n.color;
+            ctx.shadowColor = n.color;
+            ctx.shadowBlur = 10;
+            ctx.fillText(n.glyph, pr.x, pr.y - 8 * pr.scale);
+          }
+          ctx.restore();
+
+          if (!isTrackPlaying) {
+            drawFloatPixelPause(ctx, w, h);
+          }
+        } else if (currentTheme === 'solar') {
+          const cx = w / 2;
+          const cy = h / 2;
+          const galR = Math.min(w, h) * 0.42;
+
+          if (isTrackPlaying) {
+            galaxyRot = (galaxyRot + 0.0022) % (Math.PI * 2);
+            solarBorderT = (solarBorderT + 0.00075) % 1;
+          }
+
+          // 1. Center Spiral Milky Way Galaxy (ethereal & softly glowing behind lyrics)
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-0.28);
+          ctx.scale(1, 0.72); // subtle tilted galaxy disc
+
+          // Galactic core nebula glow
+          const coreG = ctx.createRadialGradient(0, 0, 2, 0, 0, galR * 0.95);
+          coreG.addColorStop(0, 'rgba(254, 240, 138, 0.32)');
+          coreG.addColorStop(0.25, 'rgba(167, 139, 250, 0.22)');
+          coreG.addColorStop(0.55, 'rgba(56, 189, 248, 0.11)');
+          coreG.addColorStop(1, 'rgba(15, 23, 42, 0)');
+          ctx.fillStyle = coreG;
+          ctx.beginPath();
+          ctx.arc(0, 0, galR * 0.95, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Spiral arms stardust
+          for (const st of galaxyStars) {
+            const ang = st.angle + galaxyRot;
+            const rDist = st.dist * galR;
+            const sx = Math.cos(ang) * rDist;
+            const sy = Math.sin(ang) * rDist;
+            ctx.globalAlpha = st.alpha * 0.78;
+            ctx.fillStyle = st.color;
+            ctx.beginPath();
+            ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // 2. Subtle rectangular orbital border track
+          const margin = 16;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(147, 197, 253, 0.16)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(margin, margin, Math.max(20, w - margin * 2), Math.max(20, h - margin * 2));
+
+          // 3. Sun leading all 8 Planets orbiting around the rectangular border!
+          const sunPt = getRectOrbitPoint(solarBorderT, w, h, margin);
+
+          // Draw trailing 8 planets first (back to front)
+          for (let i = FLOAT_PLANETS.length - 1; i >= 0; i--) {
+            const fp = FLOAT_PLANETS[i];
+            const pt = getRectOrbitPoint(solarBorderT - fp.lag, w, h, margin);
+            const weave = Math.sin(solarBorderT * Math.PI * 16 + i * 1.3) * fp.wave;
+            const px = pt.x + pt.nx * weave;
+            const py = pt.y + pt.ny * weave;
+
+            // Saturn back ring
+            if (fp.saturn) {
+              ctx.save();
+              ctx.translate(px, py);
+              ctx.rotate(-0.35);
+              ctx.strokeStyle = 'rgba(245, 226, 178, 0.72)';
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, fp.r * 1.95, fp.r * 0.58, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            const pg = ctx.createRadialGradient(px - fp.r * 0.3, py - fp.r * 0.3, fp.r * 0.1, px, py, fp.r);
+            pg.addColorStop(0, fp.c1);
+            pg.addColorStop(1, fp.c2);
+            ctx.fillStyle = pg;
+            ctx.shadowColor = fp.c1;
+            ctx.shadowBlur = 7;
+            ctx.beginPath();
+            ctx.arc(px, py, fp.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            if (fp.earth) {
+              // Tiny green land dot + orbiting moon
+              ctx.fillStyle = 'rgba(52, 211, 153, 0.8)';
+              ctx.beginPath(); ctx.arc(px - 1.2, py - 0.8, 1.5, 0, Math.PI * 2); ctx.fill();
+              const ma = solarBorderT * Math.PI * 42;
+              ctx.fillStyle = '#e5e7eb';
+              ctx.beginPath(); ctx.arc(px + Math.cos(ma) * 7.5, py + Math.sin(ma) * 7.5, 1.3, 0, Math.PI * 2); ctx.fill();
+            } else if (fp.jupiter) {
+              ctx.fillStyle = 'rgba(220, 72, 48, 0.8)';
+              ctx.beginPath(); ctx.ellipse(px + 1.5, py + 1.2, 2.0, 1.1, 0, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+
+          // Blazing Sun at the head of the orbital procession
+          const sunCorona = ctx.createRadialGradient(sunPt.x, sunPt.y, 2, sunPt.x, sunPt.y, 20);
+          sunCorona.addColorStop(0, 'rgba(255, 250, 200, 0.95)');
+          sunCorona.addColorStop(0.4, 'rgba(251, 146, 60, 0.55)');
+          sunCorona.addColorStop(1, 'rgba(234, 88, 12, 0)');
+          ctx.fillStyle = sunCorona;
+          ctx.beginPath();
+          ctx.arc(sunPt.x, sunPt.y, 20, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.shadowColor = '#f59e0b';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(sunPt.x, sunPt.y, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (currentTheme === 'ocean') {
+          const now = performance.now();
+          const sandY = h - 46;
+          ctx.save();
+
+          // 1. Soft volumetric underwater sunbeams + water surface ripple
+          for (let i = 0; i < 4; i++) {
+            const bx = w * (0.12 + i * 0.25) + Math.sin(now * 0.0005 + i) * 18;
+            const rayG = ctx.createLinearGradient(bx, 0, bx + 28, h * 0.75);
+            rayG.addColorStop(0, 'rgba(186, 230, 253, 0.11)');
+            rayG.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = rayG;
+            ctx.beginPath();
+            ctx.moveTo(bx - 12, 0); ctx.lineTo(bx + 18, 0);
+            ctx.lineTo(bx + 54, h * 0.8); ctx.lineTo(bx + 8, h * 0.8);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.3)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += 10) {
+            const wy = 10 + Math.sin(x * 0.03 + now * 0.0025) * 2.2;
+            if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+          }
+          ctx.stroke();
+
+          // 2. Realistic Fusiform Fish swimming calmly inside the tank
+          for (const f of tankFish) {
+            if (isTrackPlaying) {
+              f.phase += 0.11;
+              f.x += f.dir * f.speed;
+              f.y += Math.sin(f.phase * 0.22) * 0.00035;
+              if (f.dir === 1 && f.x > 1.08) { f.x = -0.08; f.y = 0.16 + Math.random() * 0.56; }
+              if (f.dir === -1 && f.x < -0.08) { f.x = 1.08; f.y = 0.16 + Math.random() * 0.56; }
+            }
+            const fx = f.x * w, fy = f.y * h, fs = f.size;
+            const wag = Math.sin(f.phase) * fs * 0.22;
+            ctx.save();
+            ctx.globalAlpha = 0.78;
+            ctx.translate(fx, fy);
+            ctx.scale(f.dir, 1);
+            // Dorsal & forked caudal fin
+            ctx.fillStyle = f.fin;
+            ctx.beginPath();
+            ctx.moveTo(fs * 0.2, -fs * 0.32);
+            ctx.quadraticCurveTo(-fs * 0.25, -fs * 0.68, -fs * 0.65, -fs * 0.22);
+            ctx.closePath(); ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(-fs * 0.8, 0);
+            ctx.quadraticCurveTo(-fs * 1.1, -fs * 0.34 + wag * 0.6, -fs * 1.44, -fs * 0.48 + wag);
+            ctx.quadraticCurveTo(-fs * 1.15, wag * 0.5, -fs * 1.44, fs * 0.48 + wag);
+            ctx.quadraticCurveTo(-fs * 1.1, fs * 0.34 + wag * 0.6, -fs * 0.8, 0);
+            ctx.fill();
+            // Shaded fusiform body
+            const bg = ctx.createLinearGradient(0, -fs * 0.45, 0, fs * 0.45);
+            bg.addColorStop(0, f.top); bg.addColorStop(0.5, f.mid); bg.addColorStop(1, f.belly);
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.moveTo(fs * 0.96, 0);
+            ctx.bezierCurveTo(fs * 0.62, -fs * 0.52, -fs * 0.36, -fs * 0.46, -fs * 0.86, -fs * 0.08);
+            ctx.lineTo(-fs * 0.86, fs * 0.08);
+            ctx.bezierCurveTo(-fs * 0.36, fs * 0.46, fs * 0.62, fs * 0.52, fs * 0.96, 0);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+            ctx.beginPath(); ctx.arc(fs * 0.56, -fs * 0.08, fs * 0.11, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+
+          // 3. Natural Sand Bed at bottom of tank
+          const sandG = ctx.createLinearGradient(0, sandY - 8, 0, h);
+          sandG.addColorStop(0, '#a69674');
+          sandG.addColorStop(0.45, '#827356');
+          sandG.addColorStop(1, '#443c2e');
+          ctx.fillStyle = sandG;
+          ctx.beginPath();
+          ctx.moveTo(0, sandY);
+          ctx.quadraticCurveTo(w * 0.3, sandY - 8, w * 0.55, sandY + 3);
+          ctx.quadraticCurveTo(w * 0.8, sandY + 8, w, sandY - 4);
+          ctx.lineTo(w, h);
+          ctx.lineTo(0, h);
+          ctx.closePath();
+          ctx.fill();
+
+          // 4. Realistic Little Sea Turtle gliding gently along the bottom sand!
+          if (isTrackPlaying) {
+            tankTurtle.phase += 0.045;
+            tankTurtle.x += tankTurtle.dir * tankTurtle.speed;
+            if (tankTurtle.x > 0.86) tankTurtle.dir = -1;
+            if (tankTurtle.x < 0.14) tankTurtle.dir = 1;
+          }
+          const tx = tankTurtle.x * w;
+          const ty = sandY - 12 + Math.sin(tankTurtle.phase * 0.7) * 3.5;
+          const flipStroke = Math.sin(tankTurtle.phase) * 0.38;
+          ctx.save();
+          // Soft shadow on sand beneath turtle
+          ctx.fillStyle = 'rgba(12, 18, 26, 0.28)';
+          ctx.beginPath(); ctx.ellipse(tx, sandY + 8, 18, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+
+          ctx.translate(tx, ty);
+          ctx.scale(tankTurtle.dir, 1);
+          // Back flipper
+          ctx.fillStyle = '#5c6b4e';
+          ctx.beginPath(); ctx.ellipse(-14, 5, 6.5, 3, -0.35 + flipStroke * 0.4, 0, Math.PI * 2); ctx.fill();
+          // Head & neck
+          const hdG = ctx.createRadialGradient(17, 1, 1, 16, 2, 7);
+          hdG.addColorStop(0, '#8a9a6e'); hdG.addColorStop(1, '#4a573d');
+          ctx.fillStyle = hdG;
+          ctx.beginPath(); ctx.ellipse(16, 1.5, 6.2, 4.2, -0.1, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(18.5, 0.5, 1.1, 0, Math.PI * 2); ctx.fill();
+          // Domed olive-bronze carapace shell with natural scute pattern
+          const shG = ctx.createRadialGradient(-2, -5, 2, 0, 0, 16);
+          shG.addColorStop(0, '#85774b');
+          shG.addColorStop(0.6, '#594e31');
+          shG.addColorStop(1, '#2f291a');
+          ctx.fillStyle = shG;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 15.5, 8.8, 0, Math.PI, 0);
+          ctx.quadraticCurveTo(0, 4.5, -15.5, 0);
+          ctx.closePath(); ctx.fill();
+          // Subtle shell scute ridges
+          ctx.strokeStyle = 'rgba(214, 198, 148, 0.28)';
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(-7, -6.5); ctx.lineTo(-4, 0.5);
+          ctx.moveTo(0, -8); ctx.lineTo(0, 1);
+          ctx.moveTo(7, -6.5); ctx.lineTo(5, 0.5);
+          ctx.stroke();
+          // Front paddling flipper
+          ctx.save();
+          ctx.translate(6, 3.5);
+          ctx.rotate(0.45 + flipStroke);
+          ctx.fillStyle = '#73835c';
+          ctx.beginPath(); ctx.ellipse(2, 4, 4.2, 10, -0.25, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          ctx.restore();
+
+          // 5. Three Realistic Ribbed Scallops opening & closing to release slow, larger glossy bubbles!
+          for (const sc of tankScallops) {
+            if (isTrackPlaying) {
+              sc.phase += 0.018;
+            }
+            const openAmt = Math.max(0, Math.sin(sc.phase));
+            const sx = sc.x * w;
+            const sy = sandY + 14;
+
+            // Lower frequency, slower, larger glossy bubbles
+            if (isTrackPlaying && openAmt > 0.55 && tankBubbles.length < 14 && Math.random() < 0.042) {
+              tankBubbles.push({
+                x: sx + (Math.random() - 0.5) * 8,
+                y: sy - 8,
+                r: 4.2 + Math.random() * 3.8,
+                vy: 0.28 + Math.random() * 0.26,
+                wobble: Math.random() * Math.PI * 2,
+              });
+            }
+
+            // Contact shadow on sand
+            ctx.fillStyle = 'rgba(15, 18, 22, 0.32)';
+            ctx.beginPath(); ctx.ellipse(sx, sy + 5, 16, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+            // Bottom shell half
+            ctx.fillStyle = sc.c2;
+            ctx.beginPath(); ctx.ellipse(sx, sy + 2, 14, 5, 0, 0, Math.PI); ctx.fill();
+            // Subtle natural pearl inside when open
+            if (openAmt > 0.25) {
+              const pG = ctx.createRadialGradient(sx - 1, sy - 3, 0.5, sx, sy - 2, 3.2);
+              pG.addColorStop(0, '#ffffff'); pG.addColorStop(1, '#cbd5e1');
+              ctx.fillStyle = pG;
+              ctx.beginPath(); ctx.arc(sx, sy - 2, 3.0 * openAmt, 0, Math.PI * 2); ctx.fill();
+            }
+            // Hinged shaded top scallop lid
+            ctx.save();
+            ctx.translate(sx - 13, sy);
+            ctx.rotate(-openAmt * 0.58);
+            const lidG = ctx.createRadialGradient(11, -7, 2, 13, 0, 14);
+            lidG.addColorStop(0, sc.c1); lidG.addColorStop(1, sc.c2);
+            ctx.fillStyle = lidG;
+            ctx.beginPath(); ctx.arc(13, 0, 13.5, Math.PI, 0); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(48, 36, 28, 0.28)';
+            ctx.lineWidth = 0.9;
+            for (let r = -2; r <= 2; r++) {
+              ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(13 + r * 5, -12); ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          // 6. Larger, Slower Glossy Refractive Bubbles rising gently
+          for (let i = tankBubbles.length - 1; i >= 0; i--) {
+            const bb = tankBubbles[i];
+            if (isTrackPlaying) {
+              bb.y -= bb.vy;
+              bb.wobble += 0.04;
+              if (bb.y < 10) { tankBubbles.splice(i, 1); continue; }
+            }
+            const bx = bb.x + Math.sin(bb.wobble) * 4.5;
+            const bgG = ctx.createRadialGradient(bx - bb.r * 0.3, bb.y - bb.r * 0.3, bb.r * 0.1, bx, bb.y, bb.r);
+            bgG.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+            bgG.addColorStop(0.68, 'rgba(125, 211, 252, 0.10)');
+            bgG.addColorStop(1, 'rgba(224, 242, 254, 0.55)');
+            ctx.fillStyle = bgG;
+            ctx.beginPath(); ctx.arc(bx, bb.y, bb.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+            ctx.beginPath(); ctx.arc(bx - bb.r * 0.32, bb.y - bb.r * 0.32, Math.max(1, bb.r * 0.24), 0, Math.PI * 2); ctx.fill();
+          }
+
+          // 7. Subtle glass tank vertical reflections
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+          ctx.fillRect(10, 14, 8, h - 28);
+          ctx.fillRect(w - 18, 14, 4, h - 28);
+          ctx.restore();
+        } else if (currentTheme === 'fireworks') {
+          const now = performance.now();
+          const px = Math.max(4, Math.round(Math.min(w, h) / 74));
+          if (isTrackPlaying && now - fwState.lastLaunch > 1300 && fwState.rockets.length < 4 && fwState.bursts.length < 7) {
+            fwState.lastLaunch = now;
+            const c1 = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+            const c2 = FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)];
+            fwState.rockets.push({
+              x: w * (0.12 + Math.random() * 0.76),
+              y: h + 6,
+              vx: (Math.random() - 0.5) * 0.28,
+              vy: -(1.8 + Math.random() * 0.65) * (h / 460),
+              targetY: h * (0.14 + Math.random() * 0.42),
+              color: c1,
+              color2: c2,
+              style: Math.random() < 0.5 ? 'streaks' : 'dots',
+              trail: [],
+            });
+          }
+
+          ctx.save();
+          for (let i = fwState.rockets.length - 1; i >= 0; i--) {
+            const rk = fwState.rockets[i];
+            if (isTrackPlaying) {
+              rk.trail.push({ x: rk.x, y: rk.y });
+              if (rk.trail.length > 9) rk.trail.shift();
+              rk.x += rk.vx;
+              rk.y += rk.vy;
+              if (rk.y <= rk.targetY) {
+                const unit = Math.min(w, h) / 230;
+                if (rk.style === 'streaks') {
+                  const rays = 16;
+                  const beams = Array.from({ length: rays }, (_, ri) => ({
+                    ang: (ri / rays) * Math.PI * 2,
+                    len: (64 + Math.random() * 34) * unit,
+                    segCount: 8,
+                  }));
+                  fwState.bursts.push({ style: 'streaks', x: rk.x, y: rk.y, color: rk.color, color2: rk.color2, beams, age: 0, duration: 204 });
+                } else {
+                  const pts = Array.from({ length: 42 }, (_, pi) => {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = (0.35 + Math.random() * 1.08) * unit;
+                    return { x: rk.x, y: rk.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, color: pi % 3 === 0 ? rk.color2 : rk.color, life: 0.95 };
+                  });
+                  fwState.bursts.push({ style: 'dots', pts });
+                }
+                fwState.rockets.splice(i, 1);
+                continue;
+              }
+            }
+            for (let t = 0; t < rk.trail.length; t++) {
+              ctx.globalAlpha = ((t + 1) / rk.trail.length) * 0.55;
+              ctx.fillStyle = rk.color;
+              ctx.fillRect(Math.round(rk.trail[t].x / px) * px, Math.round(rk.trail[t].y / px) * px, px - 1, px - 1);
+            }
+            ctx.globalAlpha = 0.95;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(Math.round(rk.x / px) * px, Math.round(rk.y / px) * px, px, px);
+          }
+
+          for (let i = fwState.bursts.length - 1; i >= 0; i--) {
+            const b = fwState.bursts[i];
+            if (b.style === 'streaks') {
+              if (isTrackPlaying) {
+                b.age += 1;
+                if (b.age >= b.duration) { fwState.bursts.splice(i, 1); continue; }
+              }
+              const t = b.age / b.duration;
+              const easeOut = 1 - Math.pow(1 - Math.min(1, t / 0.34), 3);
+              const ext = t > 0.34 ? (t - 0.34) / 0.66 : 0;
+              for (const bm of b.beams) {
+                for (let s = 0; s < bm.segCount; s++) {
+                  const sn = s / bm.segCount;
+                  const fade = ext <= sn ? 1 : Math.max(0, 1 - (ext - sn) * bm.segCount * 1.15);
+                  if (fade <= 0.02) continue;
+                  const dist = ((s + 1) / bm.segCount) * bm.len * easeOut;
+                  const bx = b.x + Math.cos(bm.ang) * dist;
+                  const by = b.y + Math.sin(bm.ang) * dist + t * t * 20;
+                  ctx.globalAlpha = fade * 0.78;
+                  ctx.fillStyle = s >= bm.segCount - 2 ? b.color2 : b.color;
+                  ctx.fillRect(Math.round(bx / px) * px, Math.round(by / px) * px, px - 1, px - 1);
+                }
+              }
+            } else {
+              let alive = 0;
+              for (const pt of b.pts) {
+                if (isTrackPlaying) {
+                  pt.x += pt.vx; pt.y += pt.vy;
+                  pt.vx *= 0.988; pt.vy = pt.vy * 0.988 + 0.009;
+                  pt.life -= 0.005;
+                }
+                if (pt.life <= 0) continue;
+                alive++;
+                ctx.globalAlpha = Math.max(0, pt.life * 0.78);
+                ctx.fillStyle = pt.color;
+                ctx.fillRect(Math.round(pt.x / px) * px, Math.round(pt.y / px) * px, px - 1, px - 1);
+              }
+              if (alive === 0) fwState.bursts.splice(i, 1);
+            }
+          }
+          ctx.restore();
+
+          if (!isTrackPlaying) {
+            drawFloatPixelPause(ctx, w, h);
+          }
+        } else if (currentTheme === 'solar') {
+          const cx = w / 2;
+          const cy = h / 2;
+          const galR = Math.min(w, h) * 0.42;
+
+          if (isTrackPlaying) {
+            galaxyRot = (galaxyRot + 0.0022) % (Math.PI * 2);
+            solarBorderT = (solarBorderT + 0.00075) % 1;
+          }
+
+          // 1. Center Spiral Milky Way Galaxy (ethereal & softly glowing behind lyrics)
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-0.28);
+          ctx.scale(1, 0.72); // subtle tilted galaxy disc
+
+          // Galactic core nebula glow
+          const coreG = ctx.createRadialGradient(0, 0, 2, 0, 0, galR * 0.95);
+          coreG.addColorStop(0, 'rgba(254, 240, 138, 0.32)');
+          coreG.addColorStop(0.25, 'rgba(167, 139, 250, 0.22)');
+          coreG.addColorStop(0.55, 'rgba(56, 189, 248, 0.11)');
+          coreG.addColorStop(1, 'rgba(15, 23, 42, 0)');
+          ctx.fillStyle = coreG;
+          ctx.beginPath();
+          ctx.arc(0, 0, galR * 0.95, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Spiral arms stardust
+          for (const st of galaxyStars) {
+            const ang = st.angle + galaxyRot;
+            const rDist = st.dist * galR;
+            const sx = Math.cos(ang) * rDist;
+            const sy = Math.sin(ang) * rDist;
+            ctx.globalAlpha = st.alpha * 0.78;
+            ctx.fillStyle = st.color;
+            ctx.beginPath();
+            ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // 2. Subtle rectangular orbital border track
+          const margin = 16;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(147, 197, 253, 0.16)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(margin, margin, Math.max(20, w - margin * 2), Math.max(20, h - margin * 2));
+
+          // 3. Sun leading all 8 Planets orbiting around the rectangular border!
+          const sunPt = getRectOrbitPoint(solarBorderT, w, h, margin);
+
+          // Draw trailing 8 planets first (back to front)
+          for (let i = FLOAT_PLANETS.length - 1; i >= 0; i--) {
+            const fp = FLOAT_PLANETS[i];
+            const pt = getRectOrbitPoint(solarBorderT - fp.lag, w, h, margin);
+            const weave = Math.sin(solarBorderT * Math.PI * 16 + i * 1.3) * fp.wave;
+            const px = pt.x + pt.nx * weave;
+            const py = pt.y + pt.ny * weave;
+
+            // Saturn back ring
+            if (fp.saturn) {
+              ctx.save();
+              ctx.translate(px, py);
+              ctx.rotate(-0.35);
+              ctx.strokeStyle = 'rgba(245, 226, 178, 0.72)';
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, fp.r * 1.95, fp.r * 0.58, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            const pg = ctx.createRadialGradient(px - fp.r * 0.3, py - fp.r * 0.3, fp.r * 0.1, px, py, fp.r);
+            pg.addColorStop(0, fp.c1);
+            pg.addColorStop(1, fp.c2);
+            ctx.fillStyle = pg;
+            ctx.shadowColor = fp.c1;
+            ctx.shadowBlur = 7;
+            ctx.beginPath();
+            ctx.arc(px, py, fp.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            if (fp.earth) {
+              // Tiny green land dot + orbiting moon
+              ctx.fillStyle = 'rgba(52, 211, 153, 0.8)';
+              ctx.beginPath(); ctx.arc(px - 1.2, py - 0.8, 1.5, 0, Math.PI * 2); ctx.fill();
+              const ma = solarBorderT * Math.PI * 42;
+              ctx.fillStyle = '#e5e7eb';
+              ctx.beginPath(); ctx.arc(px + Math.cos(ma) * 7.5, py + Math.sin(ma) * 7.5, 1.3, 0, Math.PI * 2); ctx.fill();
+            } else if (fp.jupiter) {
+              ctx.fillStyle = 'rgba(220, 72, 48, 0.8)';
+              ctx.beginPath(); ctx.ellipse(px + 1.5, py + 1.2, 2.0, 1.1, 0, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+
+          // Blazing Sun at the head of the orbital procession
+          const sunCorona = ctx.createRadialGradient(sunPt.x, sunPt.y, 2, sunPt.x, sunPt.y, 20);
+          sunCorona.addColorStop(0, 'rgba(255, 250, 200, 0.95)');
+          sunCorona.addColorStop(0.4, 'rgba(251, 146, 60, 0.55)');
+          sunCorona.addColorStop(1, 'rgba(234, 88, 12, 0)');
+          ctx.fillStyle = sunCorona;
+          ctx.beginPath();
+          ctx.arc(sunPt.x, sunPt.y, 20, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.shadowColor = '#f59e0b';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.arc(sunPt.x, sunPt.y, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (currentTheme === 'ocean') {
+          const now = performance.now();
+          const sandY = h - 46;
+          ctx.save();
+
+          // 1. Soft volumetric underwater sunbeams + water surface ripple
+          for (let i = 0; i < 4; i++) {
+            const bx = w * (0.12 + i * 0.25) + Math.sin(now * 0.0005 + i) * 18;
+            const rayG = ctx.createLinearGradient(bx, 0, bx + 28, h * 0.75);
+            rayG.addColorStop(0, 'rgba(186, 230, 253, 0.11)');
+            rayG.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = rayG;
+            ctx.beginPath();
+            ctx.moveTo(bx - 12, 0); ctx.lineTo(bx + 18, 0);
+            ctx.lineTo(bx + 54, h * 0.8); ctx.lineTo(bx + 8, h * 0.8);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.3)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += 10) {
+            const wy = 10 + Math.sin(x * 0.03 + now * 0.0025) * 2.2;
+            if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+          }
+          ctx.stroke();
+
+          // 2. Realistic Fusiform Fish swimming calmly inside the tank
+          for (const f of tankFish) {
+            if (isTrackPlaying) {
+              f.phase += 0.11;
+              f.x += f.dir * f.speed;
+              f.y += Math.sin(f.phase * 0.22) * 0.00035;
+              if (f.dir === 1 && f.x > 1.08) { f.x = -0.08; f.y = 0.16 + Math.random() * 0.56; }
+              if (f.dir === -1 && f.x < -0.08) { f.x = 1.08; f.y = 0.16 + Math.random() * 0.56; }
+            }
+            const fx = f.x * w, fy = f.y * h, fs = f.size;
+            const wag = Math.sin(f.phase) * fs * 0.22;
+            ctx.save();
+            ctx.globalAlpha = 0.78;
+            ctx.translate(fx, fy);
+            ctx.scale(f.dir, 1);
+            // Dorsal & forked caudal fin
+            ctx.fillStyle = f.fin;
+            ctx.beginPath();
+            ctx.moveTo(fs * 0.2, -fs * 0.32);
+            ctx.quadraticCurveTo(-fs * 0.25, -fs * 0.68, -fs * 0.65, -fs * 0.22);
+            ctx.closePath(); ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(-fs * 0.8, 0);
+            ctx.quadraticCurveTo(-fs * 1.1, -fs * 0.34 + wag * 0.6, -fs * 1.44, -fs * 0.48 + wag);
+            ctx.quadraticCurveTo(-fs * 1.15, wag * 0.5, -fs * 1.44, fs * 0.48 + wag);
+            ctx.quadraticCurveTo(-fs * 1.1, fs * 0.34 + wag * 0.6, -fs * 0.8, 0);
+            ctx.fill();
+            // Shaded fusiform body
+            const bg = ctx.createLinearGradient(0, -fs * 0.45, 0, fs * 0.45);
+            bg.addColorStop(0, f.top); bg.addColorStop(0.5, f.mid); bg.addColorStop(1, f.belly);
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.moveTo(fs * 0.96, 0);
+            ctx.bezierCurveTo(fs * 0.62, -fs * 0.52, -fs * 0.36, -fs * 0.46, -fs * 0.86, -fs * 0.08);
+            ctx.lineTo(-fs * 0.86, fs * 0.08);
+            ctx.bezierCurveTo(-fs * 0.36, fs * 0.46, fs * 0.62, fs * 0.52, fs * 0.96, 0);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+            ctx.beginPath(); ctx.arc(fs * 0.56, -fs * 0.08, fs * 0.11, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+
+          // 3. Natural Sand Bed at bottom of tank
+          const sandG = ctx.createLinearGradient(0, sandY - 8, 0, h);
+          sandG.addColorStop(0, '#a69674');
+          sandG.addColorStop(0.45, '#827356');
+          sandG.addColorStop(1, '#443c2e');
+          ctx.fillStyle = sandG;
+          ctx.beginPath();
+          ctx.moveTo(0, sandY);
+          ctx.quadraticCurveTo(w * 0.3, sandY - 8, w * 0.55, sandY + 3);
+          ctx.quadraticCurveTo(w * 0.8, sandY + 8, w, sandY - 4);
+          ctx.lineTo(w, h);
+          ctx.lineTo(0, h);
+          ctx.closePath();
+          ctx.fill();
+
+          // 4. Realistic Little Sea Turtle gliding gently along the bottom sand!
+          if (isTrackPlaying) {
+            tankTurtle.phase += 0.045;
+            tankTurtle.x += tankTurtle.dir * tankTurtle.speed;
+            if (tankTurtle.x > 0.86) tankTurtle.dir = -1;
+            if (tankTurtle.x < 0.14) tankTurtle.dir = 1;
+          }
+          const tx = tankTurtle.x * w;
+          const ty = sandY - 12 + Math.sin(tankTurtle.phase * 0.7) * 3.5;
+          const flipStroke = Math.sin(tankTurtle.phase) * 0.38;
+          ctx.save();
+          // Soft shadow on sand beneath turtle
+          ctx.fillStyle = 'rgba(12, 18, 26, 0.28)';
+          ctx.beginPath(); ctx.ellipse(tx, sandY + 8, 18, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+
+          ctx.translate(tx, ty);
+          ctx.scale(tankTurtle.dir, 1);
+          // Back flipper
+          ctx.fillStyle = '#5c6b4e';
+          ctx.beginPath(); ctx.ellipse(-14, 5, 6.5, 3, -0.35 + flipStroke * 0.4, 0, Math.PI * 2); ctx.fill();
+          // Head & neck
+          const hdG = ctx.createRadialGradient(17, 1, 1, 16, 2, 7);
+          hdG.addColorStop(0, '#8a9a6e'); hdG.addColorStop(1, '#4a573d');
+          ctx.fillStyle = hdG;
+          ctx.beginPath(); ctx.ellipse(16, 1.5, 6.2, 4.2, -0.1, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.arc(18.5, 0.5, 1.1, 0, Math.PI * 2); ctx.fill();
+          // Domed olive-bronze carapace shell with natural scute pattern
+          const shG = ctx.createRadialGradient(-2, -5, 2, 0, 0, 16);
+          shG.addColorStop(0, '#85774b');
+          shG.addColorStop(0.6, '#594e31');
+          shG.addColorStop(1, '#2f291a');
+          ctx.fillStyle = shG;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 15.5, 8.8, 0, Math.PI, 0);
+          ctx.quadraticCurveTo(0, 4.5, -15.5, 0);
+          ctx.closePath(); ctx.fill();
+          // Subtle shell scute ridges
+          ctx.strokeStyle = 'rgba(214, 198, 148, 0.28)';
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(-7, -6.5); ctx.lineTo(-4, 0.5);
+          ctx.moveTo(0, -8); ctx.lineTo(0, 1);
+          ctx.moveTo(7, -6.5); ctx.lineTo(5, 0.5);
+          ctx.stroke();
+          // Front paddling flipper
+          ctx.save();
+          ctx.translate(6, 3.5);
+          ctx.rotate(0.45 + flipStroke);
+          ctx.fillStyle = '#73835c';
+          ctx.beginPath(); ctx.ellipse(2, 4, 4.2, 10, -0.25, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+          ctx.restore();
+
+          // 5. Three Realistic Ribbed Scallops opening & closing to release slow, larger glossy bubbles!
+          for (const sc of tankScallops) {
+            if (isTrackPlaying) {
+              sc.phase += 0.018;
+            }
+            const openAmt = Math.max(0, Math.sin(sc.phase));
+            const sx = sc.x * w;
+            const sy = sandY + 14;
+
+            // Lower frequency, slower, larger glossy bubbles
+            if (isTrackPlaying && openAmt > 0.55 && tankBubbles.length < 14 && Math.random() < 0.042) {
+              tankBubbles.push({
+                x: sx + (Math.random() - 0.5) * 8,
+                y: sy - 8,
+                r: 4.2 + Math.random() * 3.8,
+                vy: 0.28 + Math.random() * 0.26,
+                wobble: Math.random() * Math.PI * 2,
+              });
+            }
+
+            // Contact shadow on sand
+            ctx.fillStyle = 'rgba(15, 18, 22, 0.32)';
+            ctx.beginPath(); ctx.ellipse(sx, sy + 5, 16, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+            // Bottom shell half
+            ctx.fillStyle = sc.c2;
+            ctx.beginPath(); ctx.ellipse(sx, sy + 2, 14, 5, 0, 0, Math.PI); ctx.fill();
+            // Subtle natural pearl inside when open
+            if (openAmt > 0.25) {
+              const pG = ctx.createRadialGradient(sx - 1, sy - 3, 0.5, sx, sy - 2, 3.2);
+              pG.addColorStop(0, '#ffffff'); pG.addColorStop(1, '#cbd5e1');
+              ctx.fillStyle = pG;
+              ctx.beginPath(); ctx.arc(sx, sy - 2, 3.0 * openAmt, 0, Math.PI * 2); ctx.fill();
+            }
+            // Hinged shaded top scallop lid
+            ctx.save();
+            ctx.translate(sx - 13, sy);
+            ctx.rotate(-openAmt * 0.58);
+            const lidG = ctx.createRadialGradient(11, -7, 2, 13, 0, 14);
+            lidG.addColorStop(0, sc.c1); lidG.addColorStop(1, sc.c2);
+            ctx.fillStyle = lidG;
+            ctx.beginPath(); ctx.arc(13, 0, 13.5, Math.PI, 0); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(48, 36, 28, 0.28)';
+            ctx.lineWidth = 0.9;
+            for (let r = -2; r <= 2; r++) {
+              ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(13 + r * 5, -12); ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          // 6. Larger, Slower Glossy Refractive Bubbles rising gently
+          for (let i = tankBubbles.length - 1; i >= 0; i--) {
+            const bb = tankBubbles[i];
+            if (isTrackPlaying) {
+              bb.y -= bb.vy;
+              bb.wobble += 0.04;
+              if (bb.y < 10) { tankBubbles.splice(i, 1); continue; }
+            }
+            const bx = bb.x + Math.sin(bb.wobble) * 4.5;
+            const bgG = ctx.createRadialGradient(bx - bb.r * 0.3, bb.y - bb.r * 0.3, bb.r * 0.1, bx, bb.y, bb.r);
+            bgG.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+            bgG.addColorStop(0.68, 'rgba(125, 211, 252, 0.10)');
+            bgG.addColorStop(1, 'rgba(224, 242, 254, 0.55)');
+            ctx.fillStyle = bgG;
+            ctx.beginPath(); ctx.arc(bx, bb.y, bb.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+            ctx.beginPath(); ctx.arc(bx - bb.r * 0.32, bb.y - bb.r * 0.32, Math.max(1, bb.r * 0.24), 0, Math.PI * 2); ctx.fill();
+          }
+
+          // 7. Subtle glass tank vertical reflections
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+          ctx.fillRect(10, 14, 8, h - 28);
+          ctx.fillRect(w - 18, 14, 4, h - 28);
+          ctx.restore();
+        }
+      }
+      requestAnimationFrame(bgEffectLoop);
+    }
+    requestAnimationFrame(bgEffectLoop);
+
+    function fmtShort(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    }
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    let currentTrackSignature = '';
+    let lastActiveIdx = -999;
+
+    function scrollToActive(idx, instant = false) {
+      const items = lyricsTrack.querySelectorAll('.lrc-item');
+      if (!items.length) return;
+      const safeIdx = Math.max(0, Math.min(idx >= 0 ? idx : 0, items.length - 1));
+      items.forEach((el, i) => {
+        el.classList.toggle('active', i === safeIdx);
+        el.classList.toggle('passed', i < safeIdx);
+        el.classList.toggle('next1', i === safeIdx + 1);
+        el.classList.toggle('next2', i === safeIdx + 2);
+      });
+      const activeEl = items[safeIdx];
+      if (!activeEl) return;
+      const focusY = lyricsViewport.clientHeight * 0.34;
+      const offsetY = focusY - activeEl.offsetTop;
+      if (instant) {
+        lyricsTrack.style.transition = 'none';
+        lyricsTrack.style.transform = `translateY(${offsetY}px)`;
+        void lyricsTrack.offsetHeight;
+        lyricsTrack.style.transition = '';
+      } else {
+        lyricsTrack.style.transform = `translateY(${offsetY}px)`;
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (lastActiveIdx >= -1) scrollToActive(lastActiveIdx, true);
+    });
+
+    window.olbyine.onFloatingLyricsData((data) => {
+      if (!data) return;
+      isTrackPlaying = !!data.isPlaying;
+      if (data.title !== undefined) songTitle.textContent = data.title || '未播放音乐';
+      if (data.artist !== undefined) songArtist.textContent = data.artist || '未知艺人';
+      btnPlay.textContent = data.isPlaying ? '[ || ]' : '[ |> ]';
+
+      const cur = Number(data.currentTime) || 0;
+      const dur = Number(data.duration) || 0;
+      const totalSlots = 20;
+      const filled = dur > 0 ? Math.min(totalSlots, Math.max(0, Math.round((cur / dur) * totalSlots))) : 0;
+      asciiProgress.innerHTML = `[${'#'.repeat(filled)}<span class="dots">${'.'.repeat(totalSlots - filled)}</span>] ${fmtShort(cur)}/${fmtShort(dur)}`;
+
+      const lines = Array.isArray(data.lines) ? data.lines : [];
+      const idx = typeof data.activeIdx === 'number' ? data.activeIdx : 0;
+      const showTrans = data.showTrans !== false;
+
+      const sig = `${data.title}|${lines.length}|${lines[0]?.text || ''}|${showTrans}`;
+      if (sig !== currentTrackSignature) {
+        currentTrackSignature = sig;
+        lastActiveIdx = -999;
+        if (!lines.length) {
+          lyricsTrack.innerHTML = `<div class="lrc-item active"><div class="lrc-main">${escapeHtml(data.main || data.title || '暂无歌词')}</div></div>`;
+          scrollToActive(0, true);
+          return;
+        }
+        lyricsTrack.innerHTML = lines
+          .map((item) => `<div class="lrc-item"><div class="lrc-main">${escapeHtml(item.text)}</div>${showTrans && item.trans ? `<div class="lrc-sub">${escapeHtml(item.trans)}</div>` : ''}</div>`)
+          .join('');
+        requestAnimationFrame(() => {
+          lastActiveIdx = idx;
+          scrollToActive(idx, true);
+        });
+        return;
+      }
+      if (idx !== lastActiveIdx) {
+        lastActiveIdx = idx;
+        scrollToActive(idx, false);
+      }
+    });
+  </script>
+</body>
+</html>
