@@ -1394,7 +1394,7 @@ html[data-theme="light"] .home-hero-title {
 
 .np-header {
   position: relative;
-  z-index: 2;
+  z-index: 30;
   height: 64px;
   padding: 12px 28px;
   display: flex;
@@ -1402,8 +1402,8 @@ html[data-theme="light"] .home-hero-title {
   justify-content: space-between;
   -webkit-app-region: drag;
 }
-.np-header-actions { display: flex; gap: 8px; -webkit-app-region: no-drag; align-items: center; }
-.viz-picker-anchor { position: relative; }
+.np-header-actions { display: flex; gap: 8px; -webkit-app-region: no-drag; align-items: center; position: relative; z-index: 31; }
+.viz-picker-anchor { position: relative; -webkit-app-region: no-drag; }
 .viz-picker-popover {
   position: absolute;
   top: calc(100% + 10px);
@@ -1411,14 +1411,16 @@ html[data-theme="light"] .home-hero-title {
   width: 312px;
   padding: 12px;
   border-radius: 18px;
-  background: rgba(14, 16, 28, 0.92);
+  background: rgba(14, 16, 28, 0.94);
   backdrop-filter: blur(26px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
-  z-index: 60;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+  z-index: 80;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
+  -webkit-app-region: no-drag;
+  pointer-events: auto;
 }
 .viz-picker-item {
   display: flex;
@@ -1434,6 +1436,8 @@ html[data-theme="light"] .home-hero-title {
   cursor: pointer;
   transition: background 0.16s, border-color 0.16s, transform 0.14s, box-shadow 0.16s;
   text-align: left;
+  -webkit-app-region: no-drag;
+  pointer-events: auto;
 }
 .viz-picker-item:hover {
   background: rgba(255, 255, 255, 0.14);

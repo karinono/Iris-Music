@@ -3564,6 +3564,10 @@ function bindGlobalEvents() {
         el.immersiveVizOverlay.classList.add('hidden');
         return;
       }
+      if (el.vizPickerPopover && !el.vizPickerPopover.classList.contains('hidden')) {
+        el.vizPickerPopover.classList.add('hidden');
+        return;
+      }
       closeModal();
       el.npOverlay.classList.remove('open');
       el.queueDrawer.classList.remove('open');
