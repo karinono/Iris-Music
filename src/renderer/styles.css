@@ -156,6 +156,10 @@ html, body {
   -webkit-app-region: drag;
   flex-shrink: 0;
 }
+body.np-open .titlebar {
+  -webkit-app-region: no-drag;
+  pointer-events: none;
+}
 .titlebar-left, .titlebar-center, .titlebar-right {
   display: flex;
   align-items: center;
@@ -1400,9 +1404,18 @@ html[data-theme="light"] .home-hero-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  -webkit-app-region: no-drag;
+}
+.np-header-center {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   -webkit-app-region: drag;
 }
-.np-header-actions { display: flex; gap: 8px; -webkit-app-region: no-drag; align-items: center; position: relative; z-index: 31; }
+.np-header-actions { display: flex; gap: 8px; -webkit-app-region: no-drag; align-items: center; position: relative; z-index: 31; flex-shrink: 0; }
 .viz-picker-anchor { position: relative; -webkit-app-region: no-drag; }
 .viz-picker-popover {
   position: absolute;

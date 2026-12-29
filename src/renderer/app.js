@@ -575,7 +575,6 @@ function renderTrackList(tracks, options = {}) {
   if (!tracks.length) {
     return `
       <div class="empty-state">
-        <div class="empty-icon">🎵</div>
         <div>${escapeHtml(options.emptyText || '这里还没有歌曲')}</div>
         ${options.emptyActionHtml || ''}
       </div>
@@ -816,7 +815,7 @@ function renderHomeView() {
               )
               .join('')}
           </div>`
-        : `<div class="empty-state"><div class="empty-icon">🌸</div><div>前往「全部歌曲」导入你的本地音乐，或直接探索网易云 / Bilibili / YT Music</div></div>`
+        : `<div class="empty-state"><div>前往「全部歌曲」导入你的本地音乐，或直接探索网易云 / Bilibili / YT Music</div></div>`
     }
   `;
 
@@ -1069,7 +1068,7 @@ function renderAlbumsView() {
 
   let bodyHtml = '';
   if (!albums.length) {
-    bodyHtml = `<div class="empty-state"><div class="empty-icon">💿</div><div>暂无本地专辑</div></div>`;
+    bodyHtml = `<div class="empty-state"><div>暂无本地专辑</div></div>`;
   } else if (mode === 'coverflow') {
     state.coverflowIdx = Math.max(0, Math.min(state.coverflowIdx, albums.length - 1));
     const cur = albums[state.coverflowIdx];
@@ -1330,7 +1329,7 @@ async function renderDownloadsView() {
               )
               .join('')}
           </div>`
-        : `<div class="empty-state"><div class="empty-icon">⬇️</div><div>暂无下载任务，在网易云、Bilibili、YT Music 或洛雪在线歌曲右侧点击「⬇」即可开始无损封装下载</div></div>`
+        : `<div class="empty-state"><div>暂无下载任务，在网易云、Bilibili、YT Music 或洛雪在线歌曲右侧点击「⬇」即可开始无损封装下载</div></div>`
     }
   `;
 
@@ -1483,7 +1482,7 @@ async function renderLxToplistView() {
       ${
         state.topListTracks.length
           ? renderTrackList(state.topListTracks)
-          : '<div class="empty-state"><div class="empty-icon">⏳</div><div>正在加载排行榜...</div></div>'
+          : '<div class="empty-state"><div>正在加载排行榜...</div></div>'
       }
     </div>
   `;
@@ -1564,7 +1563,7 @@ async function renderLxSourcesView() {
             </div>`
               )
               .join('')
-          : `<div class="empty-state"><div class="empty-icon">🧩</div><div>还没有导入任何洛雪音源脚本，点击右上角「+ 本地导入 .js 音源」或粘贴在线链接</div></div>`
+          : `<div class="empty-state"><div>还没有导入任何洛雪音源脚本，点击右上角「+ 本地导入 .js 音源」或粘贴在线链接</div></div>`
       }
     </div>
   `;
@@ -1636,13 +1635,12 @@ async function renderNeteaseView() {
     if (tab === 'mine' && !auth.loggedIn) {
       bodyHtml = `
         <div class="empty-state">
-          <div class="empty-icon">☁️</div>
           <div>登录你的网易云音乐账号后，即可同步「我喜欢的音乐」和所有自建/收藏歌单</div>
           <button class="btn-primary" id="btnNeLoginEmpty">登录网易云账号</button>
         </div>
       `;
     } else if (!state.nePlaylists.length) {
-      bodyHtml = `<div class="empty-state"><div class="empty-icon">⏳</div><div>正在加载歌单...</div></div>`;
+      bodyHtml = `<div class="empty-state"><div>正在加载歌单...</div></div>`;
     } else {
       bodyHtml = `
         <div class="card-grid">
@@ -1798,13 +1796,12 @@ async function renderQqmusicView() {
     if (!auth.loggedIn) {
       bodyHtml = `
         <div class="empty-state">
-          <div class="empty-icon">🎵</div>
           <div>${t('登录后可同步你的 QQ 音乐「我喜欢」与自建歌单，并支持绿钻 VIP 无损 FLAC 畅听', 'Sign in to sync your QQ Music playlists and enjoy VIP lossless FLAC streaming')}</div>
           <button class="btn-primary" id="btnQqLoginEmpty">${t('登录 QQ 音乐', 'Sign in to QQ Music')}</button>
         </div>
       `;
     } else if (!state.qqPlaylists.length) {
-      bodyHtml = `<div class="empty-state"><div class="empty-icon">⏳</div><div>${t('正在加载你的 QQ 音乐歌单...', 'Loading your playlists...')}</div></div>`;
+      bodyHtml = `<div class="empty-state"><div>${t('正在加载你的 QQ 音乐歌单...', 'Loading your playlists...')}</div></div>`;
     } else {
       bodyHtml = `
         <div class="card-grid">
@@ -1988,12 +1985,11 @@ async function renderBilibiliView() {
   } else if (tab === 'ranking') {
     bodyHtml = state.biliSongs.length
       ? renderTrackList(state.biliSongs)
-      : `<div class="empty-state"><div class="empty-icon">⏳</div><div>正在加载 B站音乐区热门...</div></div>`;
+      : `<div class="empty-state"><div>正在加载 B站音乐区热门...</div></div>`;
   } else if (tab === 'fav') {
     if (!auth.loggedIn) {
       bodyHtml = `
         <div class="empty-state">
-          <div class="empty-icon">📺</div>
           <div>扫码登录 Bilibili 后，可直接播放你的 B站收藏夹音乐</div>
           <button class="btn-primary" id="btnBiliLoginEmpty">扫码登录 Bilibili</button>
         </div>
@@ -2136,7 +2132,6 @@ async function renderYtmusicView() {
     if (!auth.loggedIn) {
       bodyHtml = `
         <div class="empty-state">
-          <div class="empty-icon">▶️</div>
           <div>登录你的 Google / YouTube Music 账号后，可一键同步「喜欢的音乐」</div>
           <button class="btn-primary" id="btnYtmLoginEmpty">登录 YouTube Music</button>
         </div>
@@ -2144,7 +2139,7 @@ async function renderYtmusicView() {
     } else {
       bodyHtml = state.ytmSongs.length
         ? renderTrackList(state.ytmSongs)
-        : `<div class="empty-state"><div class="empty-icon">⏳</div><div>正在拉取你喜欢的 YT Music 歌曲...</div></div>`;
+        : `<div class="empty-state"><div>正在拉取你喜欢的 YT Music 歌曲...</div></div>`;
     }
   }
 
@@ -3302,12 +3297,32 @@ function bindGlobalEvents() {
   }
 
   // Mini player & Now Playing controls
-  document.getElementById('btnOpenNowPlaying').onclick = (e) => {
-    if (e.target.closest('#btnMiniFav')) return;
+  const openNowPlaying = () => {
+    document.body.classList.add('np-open');
     el.npOverlay.classList.add('open');
     setTimeout(() => syncActiveLyric(true), 120);
   };
-  document.getElementById('btnCloseNowPlaying').onclick = () => el.npOverlay.classList.remove('open');
+  const closeNowPlaying = () => {
+    el.npOverlay.classList.remove('open');
+    document.body.classList.remove('np-open');
+    if (el.vizPickerPopover) el.vizPickerPopover.classList.add('hidden');
+  };
+  el.npOverlay.addEventListener('transitionend', (e) => {
+    if (e.target === el.npOverlay && e.propertyName === 'transform') {
+      // Force Chromium to flush Win32 WM_NCHITTEST drag/no-drag rects after slide-up
+      const hdr = el.npOverlay.querySelector('.np-header');
+      if (hdr) {
+        hdr.style.transform = 'translateZ(0)';
+        void hdr.offsetHeight;
+        hdr.style.transform = '';
+      }
+    }
+  });
+  document.getElementById('btnOpenNowPlaying').onclick = (e) => {
+    if (e.target.closest('#btnMiniFav')) return;
+    openNowPlaying();
+  };
+  document.getElementById('btnCloseNowPlaying').onclick = closeNowPlaying;
 
   el.btnPlayPause.onclick = togglePlayPause;
   document.getElementById('btnNpPlayPause').onclick = togglePlayPause;
@@ -3569,7 +3584,7 @@ function bindGlobalEvents() {
         return;
       }
       closeModal();
-      el.npOverlay.classList.remove('open');
+      closeNowPlaying();
       el.queueDrawer.classList.remove('open');
     } else if (e.code === 'ArrowRight') {
       audio.currentTime = Math.min(audio.duration || 0, (audio.currentTime || 0) + 5);
