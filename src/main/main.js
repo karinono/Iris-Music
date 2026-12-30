@@ -513,6 +513,12 @@ function setupIpc() {
   ipcMain.handle('library-update-track', (_, { trackId, patch }) => {
     return localLib.updateTrackMetadataLocal(trackId, patch);
   });
+  ipcMain.handle('library-remove-track', (_, trackId) => {
+    const lib = store.getLibrary();
+    lib.tracks = (lib.tracks || []).filter((t) => t.id !== trackId);
+    store.saveLibrary(lib);
+    return lib;
+  });
   ipcMain.handle('reveal-in-explorer', (_, filePath) => {
     if (filePath && fs.existsSync(filePath)) {
       shell.showItemInFolder(filePath);

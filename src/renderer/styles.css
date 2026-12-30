@@ -1421,12 +1421,12 @@ html[data-theme="light"] .home-hero-title {
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: 312px;
+  width: 268px;
   padding: 12px;
   border-radius: 18px;
   background: rgba(14, 16, 28, 0.94);
   backdrop-filter: blur(26px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
   z-index: 80;
   display: grid;
@@ -1438,17 +1438,18 @@ html[data-theme="light"] .home-hero-title {
 .viz-picker-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 11px;
+  justify-content: center;
+  padding: 10px 12px;
   border-radius: 11px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 12.5px;
+  background: rgba(255, 255, 255, 0.045);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13px;
   font-weight: 500;
+  letter-spacing: 0.4px;
   cursor: pointer;
-  transition: background 0.16s, border-color 0.16s, transform 0.14s, box-shadow 0.16s;
-  text-align: left;
+  transition: background 0.16s, border-color 0.16s, transform 0.14s, box-shadow 0.16s, color 0.16s;
+  text-align: center;
   -webkit-app-region: no-drag;
   pointer-events: auto;
 }
@@ -1733,9 +1734,10 @@ html[data-theme="light"] .home-hero-title {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease, border-radius 0.35s ease;
 }
 .np-slider { height: 6px; background: rgba(255, 255, 255, 0.22); }
-.np-slider .slider-fill { background: #ffffff; }
+.np-slider .slider-fill { background: linear-gradient(90deg, #ff6ea8, #a78bfa, #38e8ff); }
 .np-time-row {
   margin-top: 6px;
   display: flex;
@@ -1760,7 +1762,7 @@ html[data-theme="light"] .home-hero-title {
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s, transform 0.15s;
+  transition: background 0.18s, color 0.18s, transform 0.15s, border-color 0.2s, box-shadow 0.2s;
 }
 .np-ctrl-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
 .np-play-main {
@@ -1769,17 +1771,189 @@ html[data-theme="light"] .home-hero-title {
   border-radius: 99px;
   border: none;
   background: #ffffff;
-  color: #111322;
+  color: #11131c;
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
-  transition: transform 0.16s;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s, background 0.3s, color 0.3s, box-shadow 0.3s, border-radius 0.3s;
 }
-.np-play-main:hover { transform: scale(1.07); }
+.np-play-main:hover { transform: scale(1.06); }
+.np-play-main:active { transform: scale(0.95); }
+
+/* ==========================================================================
+   Theme-Matched Playback Controls for All 10 Visual Modes
+   ========================================================================== */
+
+/* 1. Vinyl — Warm Vintage Amber & Gold Turntable */
+.now-playing-overlay[data-viz-mode="vinyl"] .np-controls-card {
+  background: rgba(28, 22, 16, 0.62);
+  border-color: rgba(251, 191, 36, 0.26);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.now-playing-overlay[data-viz-mode="vinyl"] .np-slider .slider-fill {
+  background: linear-gradient(90deg, #f59e0b, #fde68a);
+}
+.now-playing-overlay[data-viz-mode="vinyl"] .np-ctrl-btn { color: #fde68a; }
+.now-playing-overlay[data-viz-mode="vinyl"] .np-play-main {
+  background: linear-gradient(135deg, #fde68a, #d97706);
+  color: #1a1207;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.45);
+}
+
+/* 2. Rings (Neon Orb) — Iridescent Rainbow Aura */
+.now-playing-overlay[data-viz-mode="rings"] .np-controls-card {
+  background: rgba(18, 14, 34, 0.62);
+  border-color: rgba(255, 110, 168, 0.3);
+  box-shadow: 0 0 28px rgba(139, 92, 246, 0.22);
+}
+.now-playing-overlay[data-viz-mode="rings"] .np-slider .slider-fill {
+  background: linear-gradient(90deg, #ff6ea8, #fbbf24, #4cff88, #38e8ff, #c084fc);
+}
+.now-playing-overlay[data-viz-mode="rings"] .np-ctrl-btn { color: #f5d0fe; }
+.now-playing-overlay[data-viz-mode="rings"] .np-play-main {
+  background: linear-gradient(135deg, #ff6ea8, #a78bfa, #38e8ff);
+  color: #ffffff;
+  box-shadow: 0 0 26px rgba(255, 110, 168, 0.55), 0 0 14px rgba(56, 232, 255, 0.35);
+}
+
+/* 3. Bars (Neon Bars) — Electric Cyan & Pink */
+.now-playing-overlay[data-viz-mode="bars"] .np-controls-card {
+  background: rgba(12, 16, 30, 0.65);
+  border-color: rgba(56, 232, 255, 0.3);
+  box-shadow: 0 0 24px rgba(56, 232, 255, 0.16);
+}
+.now-playing-overlay[data-viz-mode="bars"] .np-slider .slider-fill {
+  background: linear-gradient(90deg, #38e8ff, #ff6ea8);
+}
+.now-playing-overlay[data-viz-mode="bars"] .np-ctrl-btn { color: #7dd3fc; }
+.now-playing-overlay[data-viz-mode="bars"] .np-ctrl-btn:hover { background: rgba(56, 232, 255, 0.18); color: #fff; }
+.now-playing-overlay[data-viz-mode="bars"] .np-play-main {
+  background: linear-gradient(135deg, #38e8ff, #ff6ea8);
+  color: #090b14;
+  box-shadow: 0 0 24px rgba(56, 232, 255, 0.45), 0 0 24px rgba(255, 110, 168, 0.35);
+}
+
+/* 4. Wave (Crimson Neon Tube) — Blazing Ruby & White Core */
+.now-playing-overlay[data-viz-mode="wave"] .np-controls-card {
+  background: rgba(20, 8, 14, 0.68);
+  border-color: rgba(255, 46, 99, 0.38);
+  box-shadow: 0 0 26px rgba(255, 46, 99, 0.22);
+}
+.now-playing-overlay[data-viz-mode="wave"] .np-slider .slider-fill {
+  background: linear-gradient(90deg, #ff2e63, #ff8fab, #ffffff);
+  box-shadow: 0 0 10px rgba(255, 46, 99, 0.8);
+}
+.now-playing-overlay[data-viz-mode="wave"] .np-ctrl-btn { color: #fda4af; }
+.now-playing-overlay[data-viz-mode="wave"] .np-ctrl-btn:hover { background: rgba(255, 46, 99, 0.2); color: #fff; }
+.now-playing-overlay[data-viz-mode="wave"] .np-play-main {
+  background: #ffffff;
+  color: #e11d48;
+  border: 2px solid #ff2e63;
+  box-shadow: 0 0 24px rgba(255, 46, 99, 0.72), inset 0 0 8px rgba(255, 46, 99, 0.25);
+}
+
+/* 5. Tetris — Crisp 8-Bit Arcade Pixel Bevel */
+.now-playing-overlay[data-viz-mode="tetris"] .np-controls-card {
+  border-radius: 10px;
+  background: rgba(14, 12, 28, 0.82);
+  border: 2px solid rgba(56, 232, 255, 0.5);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.85), 0 0 18px rgba(56, 232, 255, 0.18);
+}
+.now-playing-overlay[data-viz-mode="tetris"] .np-slider,
+.now-playing-overlay[data-viz-mode="tetris"] .np-slider .slider-fill {
+  border-radius: 2px;
+}
+.now-playing-overlay[data-viz-mode="tetris"] .np-slider .slider-fill {
+  background: linear-gradient(90deg, #38e8ff 0%, #4cff88 33%, #fbbf24 66%, #ff5c77 100%);
+}
+.now-playing-overlay[data-viz-mode="tetris"] .np-ctrl-btn {
+  border-radius: 8px;
+  color: #38e8ff;
+  border: 1.5px solid rgba(56, 232, 255, 0.32);
+  background: rgba(56, 232, 255, 0.08);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+}
+.now-playing-overlay[data-viz-mode="tetris"] .np-play-main {
+  border-radius: 12px;
+  background: #fbbf24;
+  color: #141024;
+  border: 2px solid #fef08a;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.85), 0 0 18px rgba(251, 191, 36, 0.45);
+}
+
+/* 6. Racer (Neon Highway) — Synthwave OutRun Magenta & Cyan */
+.now-playing-overlay[data-viz-mode="racer"] .np-controls-card {
+  background: rgba(22, 8, 36, 0.72);
+  border: 1.5px solid rgba(255, 110, 168, 0.48);
+  box-shadow: 0 0 26px rgba(255, 110, 168, 0.25), inset 0 0 18px rgba(56, 232, 255, 0.08);
+}
+.now-playing-overlay[data-viz-mode="racer"] .np-slider .slider-fill {
+  background: linear-gradient(90deg, #ff6ea8, #fbbf24, #38e8ff);
+}
+.now-playing-overlay[data-viz-mode="racer"] .np-ctrl-btn {
+  color: #38e8ff;
+  border: 1px solid rgba(56, 232, 255, 0.28);
+}
+.now-playing-overlay[data-viz-mode="racer"] .np-play-main {
+  background: linear-gradient(135deg, #ff6ea8, #8b5cf6);
+  color: #ffffff;
+  border: 1.5px solid rgba(56, 232, 255, 0.7);
+  box-shadow: 0 0 26px rgba(255, 110, 168, 0.6), 0 0 14px rgba(56, 232, 255, 0.4);
+}
+
+/* 7. Fireworks (花火大会) — Warm Festival Gold & Spark */
+.now-playing-overlay[data-viz-mode="fireworks"] .np-controls-card {
+  background: rgba(24, 16, 12, 0.66);
+  border-color: rgba(251, 191, 36, 0.34);
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.16);
+}
+.now-playing-overlay[data-viz-mode="fireworks"] .np-slider .slider-fill {
+  background: linear-gradient(90deg, #fef08a, #fb923c, #ff6ea8);
+}
+.now-playing-overlay[data-viz-mode="fireworks"] .np-ctrl-btn { color: #fde68a; }
+.now-playing-overlay[data-viz-mode="fireworks"] .np-play-main {
+  background: linear-gradient(135deg, #fef08a, #fb923c, #ff6ea8);
+  color: #1c1008;
+  box-shadow: 0 0 26px rgba(251, 191, 36, 0.52);
+}
+
+/* 8. Solar System (太阳系) — Deep Cosmic Orbital Ring */
+.now-playing-overlay[data-viz-mode="solar"] .np-controls-card {
+  background: rgba(10, 14, 28, 0.68);
+  border-color: rgba(147, 197, 253, 0.28);
+  box-shadow: 0 0 28px rgba(96, 165, 250, 0.18);
+}
+.now-playing-overlay[data-viz-mode="solar"] .np-slider .slider-fill {
+  background: linear-gradient(90deg, #fde68a, #fb923c, #60a5fa, #67e8f9);
+}
+.now-playing-overlay[data-viz-mode="solar"] .np-ctrl-btn { color: #bfdbfe; }
+.now-playing-overlay[data-viz-mode="solar"] .np-play-main {
+  background: radial-gradient(circle at 35% 35%, #fef9c3, #f59e0b 75%, #b45309 100%);
+  color: #1c1205;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.18), 0 0 26px rgba(251, 191, 36, 0.5);
+}
+
+/* 9. Ocean World (海底世界) — Bioluminescent Deep-Sea Aqua */
+.now-playing-overlay[data-viz-mode="ocean"] .np-controls-card {
+  background: rgba(6, 22, 36, 0.66);
+  border-color: rgba(103, 232, 249, 0.3);
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.18);
+}
+.now-playing-overlay[data-viz-mode="ocean"] .np-slider .slider-fill {
+  background: linear-gradient(90deg, #34d399, #38bdf8, #67e8f9);
+}
+.now-playing-overlay[data-viz-mode="ocean"] .np-ctrl-btn { color: #a5f3fc; }
+.now-playing-overlay[data-viz-mode="ocean"] .np-ctrl-btn:hover { background: rgba(56, 189, 248, 0.2); color: #fff; }
+.now-playing-overlay[data-viz-mode="ocean"] .np-play-main {
+  background: linear-gradient(135deg, #a7f3d0, #38bdf8);
+  color: #042030;
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.5);
+}
 
 /* Right Stage: AMLL-Style Lyrics */
 .np-right {
+  position: relative;
   height: 100%;
   min-height: 0;
   display: flex;
@@ -1844,6 +2018,15 @@ html[data-theme="light"] .home-hero-title {
   padding: 40px 12px;
 }
 
+.lyrics-toolbar-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding-top: 22px;
+  z-index: 12;
+  overflow: hidden;
+}
 .lyrics-toolbar {
   display: flex;
   align-items: center;
@@ -1851,10 +2034,19 @@ html[data-theme="light"] .home-hero-title {
   gap: 10px;
   padding: 10px 16px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(16, 18, 30, 0.78);
+  backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   flex-wrap: wrap;
+  opacity: 0;
+  transform: translateY(28px);
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lyrics-toolbar-dock.visible .lyrics-toolbar {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
 }
 .lyric-status { font-size: 12px; color: rgba(255, 255, 255, 0.72); }
 .lyrics-toolbar-btns { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1919,6 +2111,21 @@ html[data-theme="light"] .home-hero-title {
 .queue-item:hover { background: var(--surface-hover); }
 .queue-item.playing { background: var(--surface-active); color: var(--accent); }
 .queue-item-meta { flex: 1; min-width: 0; }
+.queue-del-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+}
+.queue-item:hover .queue-del-btn { opacity: 0.78; }
+.queue-del-btn:hover { opacity: 1 !important; background: rgba(255, 92, 119, 0.22); color: #ff5c77; }
 .queue-item-title {
   font-size: 13px;
   font-weight: 500;

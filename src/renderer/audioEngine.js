@@ -131,7 +131,7 @@ export class AudioEngine {
     });
   }
 
-  drawSpectrum(canvas, isPlaying) {
+  drawSpectrum(canvas, isPlaying, mode = 'cover') {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const w = canvas.width;
@@ -141,28 +141,151 @@ export class AudioEngine {
     const bars = 42;
     const gap = 4;
     const barW = (w - gap * (bars - 1)) / bars;
+    const now = performance.now() * 0.001;
+
+    const tetrisColors = ['#38e8ff', '#fbbf24', '#a78bfa', '#4cff88', '#ff5c77', '#60a5fa', '#fb923c'];
+
+    // LED Dot-Matrix Spectrum with Peak-Hold Dots for Tetris / Racer / Fireworks
+    if (mode === 'tetris' || mode === 'racer' || mode === 'fireworks') {
+      const cols = 42;
+      const rows = 8;
+      if (!this.dotPeaks || this.dotPeaks.length !== cols) {
+        this.dotPeaks = new Array(cols).fill(0);
+      }
+      const padX = 4;
+      const padY = 3;
+      const stepX = (w - padX * 2) / (cols - 1);
+      const stepY = (h - padY * 2) / (rows - 1);
+      const dotR = Math.min(2.15, Math.min(stepX, stepY) * 0.36);
+
+      if (this.analyser && this.dataArray && isPlaying) {
+        this.analyser.getByteFrequencyData(this.dataArray);
+      }
+
+      const getDotColor = (col, rowRatio, alpha) => {
+        if (mode === 'tetris') {
+          const hex = tetrisColors[col % tetrisColors.length];
+          if (alpha >= 0.95) return hex;
+          // Dim unlit dot
+          const r = parseInt(hex.slice(1, 3), 16);
+          const g = parseInt(hex.slice(3, 5), 16);
+          const b = parseInt(hex.slice(5, 7), 16);
+          return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+        if (mode === 'racer') {
+          // Bottom: electric cyan (190) -> Mid: neon purple (275) -> Top: hot magenta (330)
+          const hue = 190 + rowRatio * 142;
+          return `hsla(${hue}, 96%, ${56 + rowRatio * 12}%, ${alpha})`;
+        }
+        // fireworks: Bottom: warm gold (48) -> Mid: coral orange (24) -> Top: blazing rose-pink (344)
+        const hue = (48 - rowRatio * 64 + 360) % 360;
+        return `hsla(${hue}, 96%, ${56 + rowRatio * 10}%, ${alpha})`;
+      };
+
+      ctx.save();
+      for (let c = 0; c < cols; c++) {
+        let val = 0;
+        if (this.analyser && this.dataArray && isPlaying) {
+          const idx = Math.floor((c / cols) * (this.dataArray.length * 0.76));
+          val = Math.pow(this.dataArray[idx] / 255, 0.85);
+        }
+        const litCount = isPlaying ? Math.round(val * rows) : 0;
+        if (litCount >= this.dotPeaks[c]) {
+          this.dotPeaks[c] = litCount;
+        } else {
+          this.dotPeaks[c] = Math.max(0, this.dotPeaks[c] - 0.14);
+        }
+        const peakRow = Math.min(rows - 1, Math.floor(this.dotPeaks[c]));
+        const cx = padX + c * stepX;
+
+        for (let r = 0; r < rows; r++) {
+          const rowRatio = r / (rows - 1);
+          const cy = h - padY - r * stepY;
+          const isLit = r < litCount;
+          const isPeak = isPlaying && this.dotPeaks[c] >= 1 && r === peakRow && r >= litCount;
+
+          if (isLit || isPeak) {
+            const colStr = getDotColor(c, rowRatio, 1);
+            ctx.fillStyle = colStr;
+            ctx.shadowColor = colStr;
+            ctx.shadowBlur = isPeak ? 8 : 4;
+          } else {
+            ctx.fillStyle = getDotColor(c, rowRatio, 0.12);
+            ctx.shadowBlur = 0;
+          }
+          ctx.beginPath();
+          ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    const makeBarColor = (i, val, alpha) => {
+      const ratio = i / (bars - 1);
+      if (mode === 'tetris') {
+        return tetrisColors[i % tetrisColors.length];
+      }
+      if (mode === 'bars') {
+        const hue = 190 + ratio * 145; // electric cyan -> neon pink
+        return `hsla(${hue}, 95%, ${56 + val * 16}%, ${alpha})`;
+      }
+      if (mode === 'wave') {
+        const hue = 342 + Math.sin(ratio * Math.PI) * 14; // blazing crimson -> rose white-hot
+        return `hsla(${hue}, 96%, ${52 + val * 28}%, ${alpha})`;
+      }
+      if (mode === 'racer') {
+        const hue = 320 + ratio * 195; // synthwave magenta -> amber -> cyan
+        return `hsla(${hue % 360}, 95%, ${56 + val * 16}%, ${alpha})`;
+      }
+      if (mode === 'fireworks') {
+        const hue = 38 + ratio * 295; // warm gold -> coral -> pink -> sky spark
+        return `hsla(${hue % 360}, 96%, ${58 + val * 16}%, ${alpha})`;
+      }
+      if (mode === 'solar') {
+        const hue = 42 + ratio * 170; // solar gold -> amber -> cosmic blue -> starlight cyan
+        return `hsla(${hue}, 92%, ${58 + val * 16}%, ${alpha})`;
+      }
+      if (mode === 'ocean') {
+        const hue = 165 + ratio * 55; // bioluminescent mint -> aqua -> deep sky
+        return `hsla(${hue}, 90%, ${56 + val * 18}%, ${alpha})`;
+      }
+      if (mode === 'vinyl') {
+        const hue = 28 + ratio * 38; // warm vintage amber -> rose gold
+        return `hsla(${hue}, 90%, ${58 + val * 14}%, ${alpha})`;
+      }
+      // cover & rings: flowing full-spectrum iridescent rainbow
+      const hue = (ratio * 300 + now * 45) % 360;
+      return `hsla(${hue}, 94%, ${58 + val * 16}%, ${alpha})`;
+    };
 
     if (this.analyser && this.dataArray && isPlaying) {
       this.analyser.getByteFrequencyData(this.dataArray);
+      ctx.save();
       for (let i = 0; i < bars; i++) {
         const idx = Math.floor((i / bars) * (this.dataArray.length * 0.78));
         const val = this.dataArray[idx] / 255;
-        const barH = Math.max(4, val * (h - 4));
+        const barH = Math.max(4, val * (h - 6));
         const x = i * (barW + gap);
         const y = (h - barH) / 2;
-        ctx.fillStyle = `rgba(255, 255, 255, ${0.32 + val * 0.65})`;
+        const col = makeBarColor(i, val, 0.55 + val * 0.45);
+        ctx.fillStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = val > 0.35 ? 8 * val : 0;
         ctx.beginPath();
-        ctx.roundRect(x, y, barW, barH, 3);
+        ctx.roundRect(x, y, barW, barH, mode === 'tetris' ? 1.5 : 3);
         ctx.fill();
       }
+      ctx.restore();
     } else {
       for (let i = 0; i < bars; i++) {
         const x = i * (barW + gap);
         const barH = 4;
         const y = (h - barH) / 2;
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.fillStyle = makeBarColor(i, 0.1, 0.34);
         ctx.beginPath();
-        ctx.roundRect(x, y, barW, barH, 3);
+        ctx.roundRect(x, y, barW, barH, mode === 'tetris' ? 1.5 : 3);
         ctx.fill();
       }
     }

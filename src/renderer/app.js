@@ -609,6 +609,13 @@ function renderTrackList(tracks, options = {}) {
                 ? `<button class="icon-btn" data-act="download" data-idx="${idx}" title="无损封装下载到本地">⬇</button>`
                 : `<button class="icon-btn" data-act="swap-meta" data-idx="${idx}" title="对调歌名与歌手">⇄</button><button class="icon-btn" data-act="reveal" data-idx="${idx}" title="打开文件位置">📂</button>`
             }
+            ${
+              state.currentView === 'playlist' && state.viewFilter?.type === 'playlist'
+                ? `<button class="icon-btn" data-act="remove-pl" data-idx="${idx}" title="从歌单移除">✕</button>`
+                : state.currentView === 'songs' && t.source === 'local'
+                ? `<button class="icon-btn" data-act="remove-lib" data-idx="${idx}" title="从列表移除（不删本地文件）">✕</button>`
+                : ''
+            }
           </div>
         </div>
       `;
@@ -683,6 +690,28 @@ function bindTrackListEvents(container, tracks) {
         } else {
           toast(`无法下载：${res?.error || '未知错误'}`);
         }
+      } else if (act === 'remove-pl' && state.viewFilter?.type === 'playlist') {
+        const pl = state.playlists.custom.find((p) => p.id === state.viewFilter.key);
+        if (pl) {
+          pl.trackIds = pl.trackIds.filter((id) => id !== track.id);
+          await api.savePlaylists(state.playlists);
+          updateSidebarBadges();
+          renderCurrentView();
+          toast(isEn() ? `Removed "${track.title}" from playlist` : `已从歌单移除：${track.title}`);
+        }
+      } else if (act === 'remove-lib' && track.source === 'local') {
+        state.library = await api.removeTrack(track.id);
+        const qIdx = state.queue.findIndex((x) => x.id === track.id);
+        if (qIdx !== -1) {
+          state.queue.splice(qIdx, 1);
+          if (qIdx < state.currentIndex) state.currentIndex--;
+          else if (qIdx === state.currentIndex) state.currentIndex = Math.min(state.currentIndex, state.queue.length - 1);
+          renderQueueDrawer();
+          savePlaybackStateDebounced();
+        }
+        updateSidebarBadges();
+        renderCurrentView();
+        toast(isEn() ? `Removed "${track.title}" from library (file kept)` : `已从列表移除「${track.title}」（未删除本地文件）`);
       }
     });
   });
@@ -3157,12 +3186,37 @@ function renderQueueDrawer() {
           <div class="queue-item-title">${escapeHtml(t.title)}</div>
           <div class="queue-item-artist">${escapeHtml(t.artist)}</div>
         </div>
+        <button class="queue-del-btn" data-q-del="${i}" title="${isEn() ? 'Remove from queue' : '从播放列表移除'}">✕</button>
       </div>`
     )
     .join('');
 
   el.queueList.querySelectorAll('[data-q-idx]').forEach((item) => {
-    item.onclick = () => {
+    item.onclick = (e) => {
+      const delBtn = e.target.closest('[data-q-del]');
+      if (delBtn) {
+        e.stopPropagation();
+        const delIdx = Number(delBtn.dataset.qDel);
+        if (delIdx < 0 || delIdx >= state.queue.length) return;
+        const removed = state.queue[delIdx];
+        const wasCurrent = delIdx === state.currentIndex;
+        state.queue.splice(delIdx, 1);
+        if (delIdx < state.currentIndex) {
+          state.currentIndex--;
+        } else if (wasCurrent) {
+          if (state.queue.length === 0) {
+            state.currentIndex = -1;
+            audio.pause();
+          } else {
+            state.currentIndex = Math.min(delIdx, state.queue.length - 1);
+            if (state.isPlaying) loadAndPlayCurrent();
+          }
+        }
+        renderQueueDrawer();
+        savePlaybackStateDebounced();
+        toast(isEn() ? `Removed "${removed.title}" from queue` : `已从播放列表移除：${removed.title}`);
+        return;
+      }
       state.currentIndex = Number(item.dataset.qIdx);
       loadAndPlayCurrent();
     };
@@ -3222,7 +3276,7 @@ function animationLoop() {
     }
     audioEngine.drawStageVisualizer(immCanvas, isCanvasMode ? vMode : 'rings', state.isPlaying, { ...trackOpts, immersiveBg: true });
   } else if (el.npOverlay.classList.contains('open')) {
-    audioEngine.drawSpectrum(el.npSpectrum, state.isPlaying);
+    audioEngine.drawSpectrum(el.npSpectrum, state.isPlaying, vMode);
     if (isCanvasMode && el.npStageCanvas) {
       const cw = Math.max(360, el.npStageCanvas.clientWidth || 420);
       const ch = Math.max(360, el.npStageCanvas.clientHeight || 420);
@@ -3381,27 +3435,26 @@ function bindGlobalEvents() {
     else if (cmd === 'sync') syncFloatingLyrics();
   });
 
-  // Now Playing visual mode quick-picker popover (10 visual modes)
+  // Now Playing visual mode quick-picker popover (10 visual modes, minimalist text-only)
   const renderVizPicker = () => {
     if (!el.vizPickerPopover) return;
     const cur = state.settings.visualizerMode || (state.settings.vinylMode ? 'vinyl' : 'cover');
     const items = [
-      { id: 'cover',     icon: '🖼️', zh: '经典封面',   en: 'Cover Art' },
-      { id: 'vinyl',     icon: '💿', zh: '黑胶唱片',   en: 'Vinyl Record' },
-      { id: 'rings',     icon: '🔮', zh: '霓虹光球',   en: 'Neon Orb' },
-      { id: 'bars',      icon: '📊', zh: '霓虹光条',   en: 'Neon Bars' },
-      { id: 'wave',      icon: '〰️', zh: '流体声波',   en: 'Neon Wave' },
-      { id: 'tetris',    icon: '🧱', zh: '像素方块',   en: 'Pixel Tetris' },
-      { id: 'racer',     icon: '🏎️', zh: '霓虹公路',   en: 'Neon Highway' },
-      { id: 'fireworks', icon: '🎆', zh: '花火大会',   en: 'Fireworks' },
-      { id: 'solar',     icon: '🪐', zh: '太阳系',     en: 'Solar System' },
-      { id: 'ocean',     icon: '🐠', zh: '海底世界',   en: 'Ocean World' },
+      { id: 'cover',     zh: '经典封面', en: 'Cover Art' },
+      { id: 'vinyl',     zh: '黑胶唱片', en: 'Vinyl Record' },
+      { id: 'rings',     zh: '霓虹光球', en: 'Neon Orb' },
+      { id: 'bars',      zh: '霓虹光条', en: 'Neon Bars' },
+      { id: 'wave',      zh: '流体声波', en: 'Neon Wave' },
+      { id: 'tetris',    zh: '像素方块', en: 'Pixel Tetris' },
+      { id: 'racer',     zh: '霓虹公路', en: 'Neon Highway' },
+      { id: 'fireworks', zh: '花火大会', en: 'Fireworks' },
+      { id: 'solar',     zh: '太阳系',   en: 'Solar System' },
+      { id: 'ocean',     zh: '海底世界', en: 'Ocean World' },
     ];
     el.vizPickerPopover.innerHTML = items
       .map(
         (it) => `
         <button class="viz-picker-item ${cur === it.id ? 'active' : ''}" data-pick-viz="${it.id}">
-          <span class="viz-picker-icon">${it.icon}</span>
           <span>${isEn() ? it.en : it.zh}</span>
         </button>`
       )
@@ -3479,6 +3532,20 @@ function bindGlobalEvents() {
   });
   el.immersiveVizOverlay.addEventListener('dblclick', exitImmersive);
   document.getElementById('btnSearchLyricsModal').onclick = openLyricSearchModal;
+  const lyricsToolbarDock = document.getElementById('lyricsToolbarDock');
+  if (lyricsToolbarDock) {
+    let dockHideTimer = null;
+    lyricsToolbarDock.addEventListener('mouseenter', () => {
+      clearTimeout(dockHideTimer);
+      lyricsToolbarDock.classList.add('visible');
+    });
+    lyricsToolbarDock.addEventListener('mouseleave', () => {
+      clearTimeout(dockHideTimer);
+      dockHideTimer = setTimeout(() => {
+        lyricsToolbarDock.classList.remove('visible');
+      }, 1000);
+    });
+  }
   el.btnToggleTrans.onclick = () => {
     updateSettings({ lyricShowTranslation: !(state.settings.lyricShowTranslation !== false) });
     renderLyricsDOM();

@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('olbyine', {
   removeFolder: (folderPath) => ipcRenderer.invoke('library-remove-folder', folderPath),
   rescanLibrary: () => ipcRenderer.invoke('library-rescan'),
   updateTrack: (trackId, patch) => ipcRenderer.invoke('library-update-track', { trackId, patch }),
+  removeTrack: (trackId) => ipcRenderer.invoke('library-remove-track', trackId),
   revealInExplorer: (filePath) => ipcRenderer.invoke('reveal-in-explorer', filePath),
   onScanProgress: (cb) => ipcRenderer.on('library-scan-progress', (_, p) => cb(p)),
 
